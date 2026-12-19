@@ -16,6 +16,7 @@ pub fn point_contacts(Int32, Int32, FixedArray[Bool]) -> Result[Array[Int32], St
 
 // Types and methods
 type Factor
+pub fn Factor::addition_gains(Self, FixedArray[Bool], Array[FixedArray[Double]]) -> Result[FixedArray[FixedArray[Double]?], String]
 pub fn Factor::solve(Self, FixedArray[Double]) -> Result[Solution, String]
 
 pub struct Solution {
