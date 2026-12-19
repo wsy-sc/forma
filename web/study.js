@@ -181,6 +181,8 @@ function dualLoadExample() {
     }
     put('cutCount', `${c.cells} / ${p.nx * p.ny} 格`);
     const room = Math.min(32, Math.max(0, allowed - c.cells));
+    $('runCompass').hidden = p.loads.length !== 2;
+    $('runCompass').disabled = p.loads.length !== 2 || !s || !c.within_budget;
     $('runBoost').disabled = !s || !room || !c.within_budget;
     $('runRefine').disabled = !s || delta > 128;
     $('runRefine').classList.toggle('preferred', !room && !!s);
@@ -225,6 +227,9 @@ function dualLoadExample() {
   $('cutCase').onchange = (e) => {
     currentCase = Number(e.target.value);
     draw();
+  };
+  $('runCompass').onclick = () => {
+    if (report && !$('runCompass').disabled) openCompass(report, cursor, source);
   };
   $('runRefine').onclick = () => {
     if (report && !$('runRefine').disabled) openRefinement(report, cursor, source);
@@ -273,7 +278,7 @@ function dualLoadExample() {
 
 // Both inspectors share the same screen transformation, supports and
 // displacement scale. Overlays are in grid coordinates before force arrows.
-function drawSolidModel(canvas, source, c, mode, currentCase, legend, overlay) {
+function drawSolidModel(canvas, source, c, mode, currentCase, legend, overlay, field = {}) {
   const { nx, ny, loads, kind } = source,
     s = c.result;
   const width = canvas.clientWidth,
@@ -316,14 +321,14 @@ function drawSolidModel(canvas, source, c, mode, currentCase, legend, overlay) {
     peak = 0,
     u = null;
   if (mode === 1) {
-    peak = Math.max(...s.stress);
-    const label = loads.length > 1 ? '各工况最大 σ' : 'σ';
+    peak = field.scale ?? Math.max(...s.stress);
+    const label = field.label ?? (loads.length > 1 ? '各工况最大 σ' : 'σ');
     legend.innerHTML = `${label}　0 <i></i> ${peak.toPrecision(3)}`;
   } else if (mode === 2) {
     u = currentCase === 2 ? s.mixed_displacement : s.displacements[currentCase];
     for (let i = 0; i < u.length; i += 2) peak = Math.max(peak, Math.hypot(u[i], u[i + 1]));
-    multiplier = (ny * 0.13) / (peak || 1);
-    const label = currentCase === 2 && loads.length > 1 ? '最不利组合' : '原形叠加';
+    multiplier = (ny * 0.13) / (field.displacementBound || peak || 1);
+    const label = field.label ?? (currentCase === 2 && loads.length > 1 ? '最不利组合' : '原形叠加');
     legend.textContent = `${label}　·　位移 × ${multiplier.toPrecision(3)}　·　峰值 ${peak.toPrecision(3)}`;
   } else
     legend.textContent = c.contacts.length
@@ -391,7 +396,9 @@ function drawSolidModel(canvas, source, c, mode, currentCase, legend, overlay) {
   }
   loads.forEach((load, id) => {
     if (mode === 2 && currentCase !== 2 && currentCase !== id) return;
-    const fraction = mode === 2 && currentCase === 2 ? s.envelope.coefficients[id] : 1;
+    if (field.hideLoads) return;
+    const fraction =
+      field.coefficients?.[id] ?? (mode === 2 && currentCase === 2 ? s.envelope.coefficients[id] : 1);
     if (Math.abs(fraction) < 1e-10) return;
     const [cx, cy] = pos(load.py * (nx + 1) + load.px);
     const [dx, dy] = forceDir[(load.dir + (fraction < 0 ? 2 : 0)) % 4],

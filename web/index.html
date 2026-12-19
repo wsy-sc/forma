@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="reinforce.css" />
     <link rel="stylesheet" href="trial.css" />
     <link rel="stylesheet" href="refine.css" />
+    <link rel="stylesheet" href="compass.css" />
   </head>
   <body>
     <header>
@@ -336,6 +337,10 @@
         </div>
         <div class="row lab-export">
           <div class="solid-actions">
+            <button id="runCompass" hidden disabled class="outline" title="在连续载荷组合中查找柔顺度与应力的峰值">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M17 7l-3 7-7 3 3-7z"/></svg>
+              载荷罗盘
+            </button>
             <button id="runBoost" class="dark" data-i="layers">逐格加固<span id="boostQuota"></span></button>
             <button id="runRefine" class="outline" data-i="move">
               <span id="refineAction">等量优化</span>
@@ -345,6 +350,84 @@
             <button id="cutJSON" data-i="download" class="outline">检验报告 JSON</button>
             <button id="cutSVG" data-i="download" class="dark">实体 SVG</button>
           </div>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="compass" aria-labelledby="compassTitle">
+      <div class="lab-head row">
+        <div>
+          <h1 id="compassTitle">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M17 7l-3 7-7 3 3-7z"/></svg>
+            载荷罗盘
+          </h1>
+          <span id="compassSource"></span>
+        </div>
+        <button id="closeCompass" class="outline" data-i="undo">返回检验</button>
+      </div>
+      <div id="compassWait" role="status"></div>
+      <div id="compassBody" hidden>
+        <div class="compass-grid">
+          <div class="lab-drawing">
+            <div class="row lab-views">
+              <div id="compassViews" class="segment">
+                <button data-id="0">当前应力</button>
+                <button data-id="1">变形叠加</button>
+                <button data-id="2">应力包络</button>
+              </div>
+              <span class="lab-pin" id="compassCase"></span>
+            </div>
+            <canvas id="compassCanvas" aria-label="双工况组合的实体响应，点击选格或在下方列表中选择"></canvas>
+            <div class="row lab-foot">
+              <span id="compassLegend"></span>
+              <span id="compassHint"></span>
+            </div>
+          </div>
+          <section class="compass-controls">
+            <div class="row">
+              <h2>载荷组合</h2>
+              <span id="compassAngle"></span>
+            </div>
+            <div class="compass-navigation">
+              <canvas id="compassDial" role="slider" tabindex="0" aria-label="拖动指针或按方向键改变双工况组合角度"
+                aria-valuemin="0" aria-valuemax="360" aria-valuenow="0"></canvas>
+              <div class="compass-settings">
+                <div class="compass-key"><span>柔顺度</span><span>选格应力</span></div>
+                <div id="compassFormula"></div>
+                <div class="row compass-presets">
+                  <button id="compassA" class="outline">工况 A</button>
+                  <button id="compassB" class="outline">工况 B</button>
+                  <button id="compassPlay" class="outline" data-i="play" aria-pressed="false">扫角</button>
+                </div>
+                <p id="compassGuide">拖动圆盘或按方向键调节。曲线按各自峰值归一化。</p>
+              </div>
+            </div>
+            <div class="compass-targets">
+              <button id="compassSoft" title="切换到柔顺度最大的组合">
+                <span>最大柔顺度</span><b id="compassSoftAngle"></b>
+              </button>
+              <button id="compassPeak" title="选中全场峰值格并切换到其最大应力组合">
+                <span>全场峰值应力</span><b id="compassPeakAngle"></b>
+              </button>
+            </div>
+          </section>
+          <div class="compass-readout">
+            <div class="compass-stats">
+              <div><span>当前柔顺度</span><b id="compassC"></b></div>
+              <div><span>当前最大等效应力</span><b id="compassSigma"></b></div>
+              <div><span>平衡残差</span><b id="compassR"></b></div>
+            </div>
+            <p id="compassWarning" role="status" hidden></p>
+            <div class="compass-selection">
+              <label for="compassCell">选格</label>
+              <select id="compassCell" aria-label="选中单元坐标"></select>
+              <span id="compassCellInfo"></span>
+              <button id="compassLocal" class="outline">转至选格峰值</button>
+            </div>
+          </div>
+        </div>
+        <div class="row lab-export">
+          <p>角度控制 A、B 的组合系数，a² + b² = 1。应力取自单元中心。报告包含全部实体格的峰值与对应方向。</p>
+          <button id="compassJSON" data-i="download" class="dark">应力包络 JSON</button>
         </div>
       </div>
     </dialog>
@@ -575,6 +658,12 @@
         <dt>复算最大平衡残差</dt>
         <dd id="equilibrium">—</dd>
       </dl>
+      <h3>09　载荷罗盘</h3>
+      <p>
+        载入「双工况示例」，等到收敛后打开「实体检验」，在通过检验的方案里点「载荷罗盘」。拖动圆盘，用
+        a = cos θ、b = sin θ 改变载荷组合 aA + bB。角度描述两个载荷的系数，A、B 仍使用原有作用点和方向。
+        点击实体格可查看该格最大等效应力及对应组合。「应力包络」展示各格分别能达到的峰值，峰值方向可以不同。
+      </p>
       <p class="note">
         两个编译目标分别从同一个输入开始优化，逐帧核对。以上数值均需不超过
         10<sup>-8</sup>，迭代步数与收敛状态也要一致。这项检查用于验证跨端数值一致性。
@@ -625,6 +714,12 @@
       <p>
         在「实体检验」中选择仍可求解的超预算实体，点「修复预算」。没有合格阈值时，系统优先显示用料最少的可解候选。对预算内的实体可直接点「等量优化」。两个入口都只导出最终通过复核的结果。
       </p>
+      <h3>09　载荷罗盘</h3>
+      <p>
+        载入「双工况示例」，等到收敛后打开「实体检验」，在通过检验的方案里点「载荷罗盘」。拖动圆盘，用
+        a = cos θ、b = sin θ 改变载荷组合 aA + bB。角度描述两个载荷的系数，A、B 仍使用原有作用点和方向。
+        点击实体格可查看该格最大等效应力及对应组合。「应力包络」展示各格分别能达到的峰值，峰值方向可以不同。
+      </p>
       <p class="note">
         二维线弹性平面应力模型，使用归一化单位。单元边长、厚度与实体弹性模量均为 1，泊松比为
         0.3。仅用于算法研究和概念设计，不用于安全认证。
@@ -637,5 +732,6 @@
     <script src="reinforce.js"></script>
     <script src="trial.js"></script>
     <script src="refine.js"></script>
+    <script src="compass.js"></script>
   </body>
 </html>

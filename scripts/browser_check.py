@@ -17,6 +17,7 @@ def run(*args, env):
 
 
 def verify_exports(folder, env):
+    run(sys.executable, "-B", "tests/stress.py", folder / "stress.json", env=env)
     run(sys.executable, "-B", "tests/refine.py", folder / "refine.json",
         "--svg", folder / "refine.svg", "--mutate", env=env)
     run(sys.executable, "-B", "tests/reinforce.py", folder / "reinforce.json",
@@ -47,7 +48,7 @@ def main():
             server.shutdown()
             thread.join()
     verify_exports(served, env)
-    for name in ("study.svg", "study.json", "reinforce.svg", "reinforce.json", "refine.svg", "refine.json"):
+    for name in ("stress.json", "study.svg", "study.json", "reinforce.svg", "reinforce.json", "refine.svg", "refine.json"):
         if (offline/name).read_bytes() != (served/name).read_bytes():
             raise SystemExit(f"File and HTTP browser output differ for {name}")
     print("Offline and served exports agree byte for byte.")

@@ -34,7 +34,7 @@ async function run() {
       await page.waitForTimeout(150);
       await page.screenshot({
         path: path.resolve(capture, name + '.png'),
-        fullPage: !/^(study|trial|boost|refine)-/.test(name),
+        fullPage: !/^(study|trial|boost|refine|compass)-/.test(name),
       });
     };
     async function download(id) {
@@ -162,6 +162,68 @@ async function run() {
       await click('#closeRefine');
       console.log('PASS ' + name + ', fixed volume, exchange playback, exports');
     }
+    async function compassReady() {
+      await el('compassBody').waitFor({ state: 'visible' });
+      await page.waitForFunction(
+        () => document.querySelector('#compassBody').getAttribute('aria-busy') === 'false',
+      );
+      assert.ok(await el('compassWarning').isHidden());
+    }
+
+    async function exploreCompass() {
+      await click('#runCompass');
+      await click('#closeCompass');
+      await click('#runCompass');
+      await compassReady();
+      assert.equal(await text('compassAngle'), '0.0°');
+      assert.equal(await text('compassC'), '188.958');
+      assert.equal(await page.locator('#compassCell option').count(), 463);
+      await el('compassDial').press('ArrowRight');
+      await compassReady();
+      assert.equal(await text('compassAngle'), '1.0°');
+      const dial = await el('compassDial').boundingBox();
+      await page.mouse.move(dial.x + dial.width * 0.9, dial.y + dial.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(dial.x + dial.width / 2, dial.y + dial.height * 0.1, { steps: 8 });
+      await page.mouse.up();
+      await compassReady();
+      assert.ok(Math.abs(parseFloat(await text('compassAngle')) - 90) < 1.1);
+      await click('#compassB');
+      await compassReady();
+      assert.equal(await text('compassC'), '46.648');
+      await click('#compassSoft');
+      await compassReady();
+      assert.equal(await text('compassC'), '213.483');
+      await button('compassViews', 1);
+      await screenshot('compass-soft');
+      await el('compassCell').selectOption('1');
+      await click('#compassLocal');
+      await compassReady();
+      assert.equal(await el('compassCell').inputValue(), '1');
+      await button('compassViews', 0);
+      await click('#compassPeak');
+      await compassReady();
+      assert.equal(await text('compassC'), '198.959');
+      assert.equal(await text('compassSigma'), '1.9762');
+      assert.equal(await text('compassAngle'), '37.0°');
+      assert.equal(await el('compassCell').inputValue(), '0');
+      await screenshot('compass-peak');
+      await button('compassViews', 2);
+      await screenshot('compass-envelope');
+      const raw = await fetchFile('compassJSON');
+      const report = JSON.parse(raw);
+      assert.equal(report.critical_cell, 0);
+      assert.ok(report.critical_residual < 1e-8);
+      if (capture) await fs.writeFile(path.join(capture, 'stress.json'), raw);
+      await click('#compassPlay');
+      await page.waitForFunction(() => parseFloat(document.querySelector('#compassAngle').textContent) > 39);
+      await click('#compassPlay');
+      await compassReady();
+      await click('#closeCompass');
+      assert.equal(await text('cutLevel'), '0.65');
+      console.log('PASS continuous stress map, rapid drag, keyboard, cell extrema, sweep and export');
+    }
+
     async function study(two = false) {
       const at = await text('current');
       await click('#openStudy');
@@ -177,6 +239,7 @@ async function run() {
         await click('#atHalf');
         assert.equal(await text('verdict'), '材料超预算');
         assert.equal(await el('runBoost').isDisabled(), true);
+        assert.equal(await el('runCompass').isDisabled(), true);
         assert.equal(await el('cutSVG').isDisabled(), true);
         await click('#atFault');
         assert.equal(await text('verdict'), '未通过检验');
@@ -205,6 +268,7 @@ async function run() {
         assert.equal(await el('cutCase').inputValue(), '2');
         assert.equal(await text('worstC'), '213.483');
         await screenshot('load-envelope');
+        await exploreCompass();
         await exploreBoost();
         await exploreRefine(false);
       }
@@ -419,6 +483,17 @@ async function run() {
           'combined load at ' + width,
         );
         await screenshot('study-' + width);
+        await click('#runCompass');
+        await compassReady();
+        await click('#compassPeak');
+        await compassReady();
+        assert.equal(await text('compassSigma'), '1.9762');
+        assert.ok(
+          await el('compass').evaluate((el) => el.scrollWidth <= el.clientWidth),
+          'compass at ' + width,
+        );
+        await screenshot('compass-' + width);
+        await click('#closeCompass');
         await click('#runBoost');
         await el('boostBody').waitFor({ state: 'visible' });
         assert.ok(await el('boost').evaluate((el) => el.scrollWidth <= el.clientWidth), 'boost at ' + width);
