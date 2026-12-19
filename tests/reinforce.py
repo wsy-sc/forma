@@ -31,7 +31,7 @@ def winner(indices, scores, peak):
 class Reinforcement(Study):
     """Reuse snapshot checks for full results. The path uses only binary Q4 cells."""
 
-    def __init__(self, report):
+    def __init__(self, report, *, allow_over_budget_start=False):
         p = report["problem"]
         nx, ny = p["nx"], p["ny"]
         require(type(nx) is int and type(ny) is int and 2 <= nx <= 240 and 2 <= ny <= 120
@@ -71,7 +71,10 @@ class Reinforcement(Study):
         self.capacity = int(budget*self.n+1e-9)
         self.initial = vector(report, "initial", self.n, lambda x: type(x) is bool, bool)
         require(np.array_equal(self.initial, rho >= threshold), "incorrect initial mask")
-        require(self.initial.sum() <= self.capacity, "initial cut over budget")
+        # Refinement may start a pruning pass above budget. Reinforcement
+        # always enters through the default, strict path.
+        if not allow_over_budget_start:
+            require(self.initial.sum() <= self.capacity, "initial cut over budget")
         require(self.invalid(self.initial) is None, "unstable initial cut")
 
     def eligible(self, solid):
