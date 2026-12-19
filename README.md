@@ -1,10 +1,52 @@
-# Forma 0.4.1 · 纯 MoonBit 二维结构拓扑优化
+# Forma 0.5.0 · 纯 MoonBit 二维结构拓扑优化
 
-**让一根梁变形最大的载荷，也会产生最大的局部应力吗？** 在同一个受检实体上转动载荷罗盘，就能找到这两个方向。也可以从支撑和受力点开始设计，挖孔、锁定材料、跑拓扑优化，最后导出通过平衡检验的整格几何。
+**把网格加密一倍，孔边应力会收敛吗？** Forma 是一个零第三方依赖的纯 MoonBit 二维平面应力拓扑优化与验证库，支持从密度优化、整格实体检验、低秩逐格加固、连续载荷罗盘到贴体平滑孔边加密对照的完整闭环。同一份 MoonBit 代码同时编译到 Native、Wasm-GC 与 JavaScript。
 
-[在线工作台](https://wsy-sc.github.io/forma/) · [离线单文件](Forma.html) · [Mooncakes](https://mooncakes.io/docs/wsy-sc/forma) · [核心库用法](CORE.md) · [架构](docs/ARCHITECTURE.md) · [验收记录](docs/checks-v0.4.log)
+[在线工作台](https://wsy-sc.github.io/forma/) · [离线单文件](Forma.html) · [Mooncakes](https://mooncakes.io/docs/wsy-sc/forma) · [核心库用法](CORE.md) · [孔边验算](docs/MESH.md) · [架构](docs/ARCHITECTURE.md) · [验收记录](docs/checks-v0.4.log)
 
-0.4.1 补齐了核心包的在线使用说明和解包后的文档检查。数值实现与 0.4.0 相同。离线包已更新 Wasm 模块版本标识。
+## 快速开始
+
+需要 MoonBit 工具链（`moonc 1.0.0-rc1` 及以上，实测 `v1.0.0-rc2+ca74ebe6d`）。核心包 `wsy-sc/forma` 零第三方依赖，可按以下任一方式立即体验：
+
+~~~bash
+# 1. 在自己的 MoonBit 模块中安装核心库
+moon add wsy-sc/forma
+
+# 2. 克隆源码后一条命令跑通最小示例（零额外依赖：优化 → 实体修复验算 → 孔边三档加密对照）
+moon run examples/quickstart
+
+# 3. 命令行直接求解预设或孔边基准
+bash scripts/build.sh
+_build/native/release/build/cmd/forma/forma.exe mbb > _build/strict.jsonl
+_build/native/release/build/cmd/forma/forma.exe mesh single > _build/mesh-single.json
+~~~
+
+最小调用示例（完整流程见 [examples/quickstart/main.mbt](examples/quickstart/main.mbt) 与 [CORE.md](CORE.md)）：
+
+~~~mbt
+let p = @forma.preset(1, 30, 10, 0.4, 1.5).unwrap()
+let panel = @forma.mesh_study(@forma.panel_example()).unwrap()
+println(panel.fitted[2].peak)
+~~~
+
+也可直接打开 [在线工作台](https://wsy-sc.github.io/forma/) 或下载根目录 [Forma.html](Forma.html) 离线运行，无需联网或安装环境。
+
+## 阶梯孔与平滑孔边加密对照（0.5.0）
+
+打开工作台点「孔边验算」，可在独立线程中对照同一材料面积下的直角阶梯孔与三次样条平滑孔。两套几何各自固定，按 `40×16`、`80×32`、`160×64` 三档嵌套加密，右端施加向下 `A`、向右 `B` 两组单位合力均布牵引。界面共用色标，白圈标出当前档峰值位置。
+
+![阶梯孔与等面积平滑孔在三档固定几何网格下的并排对比](docs/mesh-comparison.png)
+
+| 算例与序列 | 40×16 峰值 | 80×32 峰值 | 160×64 峰值 | 末次加密变化 | 整体柔顺度末次变化 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 单孔 · 阶梯实体 | 15.423 | 20.719 | 27.622 | +33.32% | +0.41% |
+| 单孔 · 平滑重划网 | 13.191 | 14.346 | 16.109 | +12.28% | +0.18% |
+| 双孔 · 阶梯实体 | 17.774 | 23.460 | 30.951 | +31.93% | +0.70% |
+| 双孔 · 平滑重划网 | 15.175 | 16.702 | 18.274 | +9.41% | +0.28% |
+
+**诚实边界**：末次加密时整体柔顺度已趋缓，但单孔阶梯峰值仍上升 **+33.32%**、单孔平滑仍上升 **+12.28%**（双孔分别为 +31.93% 与 +9.41%）。**两条序列均不能宣称峰值应力已收敛**，相邻加密级的变化率也不能当作真实误差界。平滑重划网只移除了阶梯直角这一强奇异源；[fem/panel.mbt](fem/panel.mbt) 对全部角点执行雅可比检查（平滑嵌入最小 `det J / h² = 0.168908`）并保留过薄单元拒绝条件。
+
+经 SciPy 独立重建孔形并稀疏 LU 复算全部 12 组模型，孔边应力包络最大绝对差约 **7.36 × 10⁻¹⁰**，单孔与双孔各 17 份篡改样本全部拦截。详见[实验口径、完整数值表与局限](docs/MESH.md) · [窄屏实测](docs/mesh-mobile.png)。
 
 ## 转动载荷罗盘
 
@@ -89,7 +131,9 @@
 | [载荷空间](stress.mbt) | 1 至 8 个工况的连续应力包络、逐单元极值系数、任意单位方向的平衡复验 |
 | [逐格加固](reinforce.mbt) 与 [单元增益](fem/addition.mbt) | 带内选择性求逆、静力凝聚、低秩刚度更新与逐步完整重解 |
 | [预算修复](refine.mbt) | 在可解边界上删减，达到预算后做固定用料的单元交换 |
-| [contour](contour/svg.mbt) | Marching Squares 提取插值草图，[整格边界](contour/solid.mbt)按正交闭环输出实体 SVG |
+| [孔边加密对照](mesh.mbt) 与 [贴体单元](fem/panel.mbt) | 物理坐标 Q4 积分、四角雅可比检查、独立内力恢复、固定几何三档嵌套加密对照 |
+| [contour](contour/svg.mbt) | Marching Squares 提取插值草图，[整格边界](contour/solid.mbt)正交闭环 SVG 与[平滑孔形拟合](contour/openings.mbt) |
+| [最小示例](examples/quickstart/main.mbt) | 零额外依赖的纯 MoonBit 入口，串联优化、实体修复检验与孔边加密对照 |
 | [cmd/worker](cmd/worker/api.mbt) 与 [web](web/index.html) | MoonBit 导出数值接口，浏览器负责编辑、调度、绘图和文件读写 |
 | [cmd/forma](cmd/forma/main.mbt) | Native 命令行，支持预设或 Problem JSON，逐帧输出 JSONL |
 | [scripts/serve.py](scripts/serve.py) | 可选的本地 HTTP 适配器，负责静态资源和 Native 进程管理 |

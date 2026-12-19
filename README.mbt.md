@@ -2,9 +2,17 @@
 
 A dependency-free MoonBit library for two-dimensional plane-stress topology optimization. Design a structure under a material budget, check a binary layout, and explore combinations of up to eight loads. Native, Wasm-GC and JavaScript share the same implementation.
 
-[项目主页](https://github.com/wsy-sc/forma) · [离线工作台](https://github.com/wsy-sc/forma/blob/main/Forma.html) · [核心库示例](https://github.com/wsy-sc/forma/blob/main/CORE.md) · [独立复算](https://github.com/wsy-sc/forma/blob/main/docs/COMPASS.md)
+[在线工作台](https://wsy-sc.github.io/forma/) · [项目主页](https://github.com/wsy-sc/forma) · [离线工作台](https://github.com/wsy-sc/forma/blob/main/Forma.html) · [核心库示例](https://github.com/wsy-sc/forma/blob/main/CORE.md) · [独立复算](https://github.com/wsy-sc/forma/blob/main/docs/COMPASS.md)
 
 ![Two-load stress envelope and interactive load compass](https://raw.githubusercontent.com/wsy-sc/forma/main/docs/compass-peak.png)
+
+## Install and run
+
+Use MoonBit with moonc 1.0.0-rc1 or newer. Run `moon add wsy-sc/forma` in your own module. In a checkout of the [source repository](https://github.com/wsy-sc/forma), run `moon run examples/quickstart` for an end-to-end optimization, solid check and separate opening study. This example only needs the SDK.
+
+## Fitted openings
+
+Use `mesh_study(panel_example())` to compare a stepped panel with a separately meshed, area-matched spline opening. Each geometry stays fixed across three refinements. The maximum opening stress is sampled at boundary edge midpoints over continuous combinations of two uniform tractions. Corner stresses can remain mesh sensitive. See the [model, limits and independent checks](https://github.com/wsy-sc/forma/blob/main/docs/MESH.md).
 
 ## First solve
 

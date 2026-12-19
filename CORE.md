@@ -99,3 +99,15 @@ For `m` basis loads, read the maximizing coefficients of cell `e` from the `m` e
 `probe` superposes the signed displacement fields and independently reintegrates element forces. It returns an error for a cancelled load or a failed equilibrium or energy check. Reuse the same space for other directions. Both exported reports and caller inputs are detached from the basis.
 
 Apache-2.0. See LICENSE and THIRD_PARTY_NOTICES.
+
+## Refine a panel and recheck a fitted opening
+
+~~~mbt
+let panel = @forma.panel_example()
+let series = @forma.mesh_study(panel).unwrap()
+println(series.fitted[2].peak)
+~~~
+
+Supply a `PanelInput` with a row-major Boolean `solid`, dimensions `nx`, `ny` and `levels` of 2 or 3. A unit-height plate with square source cells has width nx/ny. Keep all exterior cells solid and at least one internal opening. The left edge is clamped. The right edge carries uniform downward and rightward tractions with unit resultants. This independent study uses its own boundary conditions. Do not pass a design expecting the editor's supports or point loads to be transferred.
+
+The finest dimensions are the originals times 2^levels. Both axes are bounded (240 by 120), with at most 12,000 cells and short side at most 72. Pinches, islands and invalid fitted cells fail the study. `stepped` and `fitted` are separate sequences. Each uses one fixed geometry. `change` gives fractional changes in worst compliance and peak edge stress since the preceding level. A peak is the maximum of the opening edge midpoint envelope over unit load coefficients. It can vary considerably with discretization. See [the experiment](https://github.com/wsy-sc/forma/blob/main/docs/MESH.md).

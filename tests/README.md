@@ -302,3 +302,30 @@ OPENBLAS_NUM_THREADS=1 python3 -B tests/stress.py _build/check/stress-eight.json
 ~~~
 
 See [the measurements](../docs/COMPASS.md) for the numerical gates and scope.
+
+## Fitted opening refinement
+
+[mesh.py](mesh.py) independently traces the internal opening rings from
+`input.solid`, evaluates the area-matched periodic cubic B-spline, interpolates
+the nested bilinear meshes, assembles the mapped Q4 plane-stress systems with
+SciPy sparse LU, checks force and moment balance, and verifies every opening
+edge midpoint envelope stress across all 12 solves (single and pair benchmarks).
+`--mutate` alters 17 distinct fields per report and confirms rejection.
+
+~~~sh
+bash scripts/build.sh
+bin=_build/native/release/build/cmd/forma/forma.exe
+"$bin" mesh single > _build/check/mesh-single.json
+"$bin" mesh pair > _build/check/mesh-pair.json
+OPENBLAS_NUM_THREADS=1 python3 -B tests/mesh.py _build/check/mesh-single.json --mutate
+OPENBLAS_NUM_THREADS=1 python3 -B tests/mesh.py _build/check/mesh-pair.json --mutate
+node tests/stress.mjs
+~~~
+
+[stress.mjs](stress.mjs) checks Native, Wasm-GC and JS parity on both panel
+benchmarks and rejects malformed requests. [browser.cjs](browser.cjs) and
+[../scripts/browser_check.py](../scripts/browser_check.py) exercise dialog
+cancellation, single/pair switching, refinement level switching, narrow
+layouts (390 px and 320 px), editor isolation, byte-identical offline/HTTP
+downloads (`mesh.json` and `mesh-pair.json`) and SciPy mutation audits.
+See [the measurements](../docs/MESH.md) for full results and convergence limits.

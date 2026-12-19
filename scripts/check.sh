@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+python3 -B scripts/docs_check.py
 moon fmt --check
 for target in native wasm-gc js; do
   echo "== MoonBit $target =="

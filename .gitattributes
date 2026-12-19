@@ -1,0 +1,5 @@
+# Keep bundled copies and compiler outputs out of source statistics.
+Forma.html linguist-generated=true
+web/engine/forma.mjs linguist-generated=true
+web/engine/forma.wasm binary linguist-generated=true
+**/pkg.generated.mbti linguist-generated=true

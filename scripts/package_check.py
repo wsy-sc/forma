@@ -111,7 +111,8 @@ def check_documentation(directory):
         require(content.strip() and rendered.get("readme_content", "").strip() == content.strip(),
                 f"module documentation missing or truncated in {package or MODULE}")
         for target in re.findall(r"\]\(([^)]+)\)", content):
-            require(target.startswith(("https://github.com/wsy-sc/forma",
+            require(target == "https://wsy-sc.github.io/forma/" or
+                    target.startswith(("https://github.com/wsy-sc/forma",
                                        "https://raw.githubusercontent.com/wsy-sc/forma/")),
                     f"unresolved documentation link {target}")
     print("Module and FEM introductions are present in the extracted documentation.")
@@ -121,7 +122,7 @@ def check_examples(directory):
     """Run all documented snippets against the extracted public API."""
     readme = (directory / "CORE.md").read_text(encoding="utf-8")
     examples = re.findall(r"(?ms)^~~~mbt\n(.*?)^~~~$", readme)
-    require(len(examples) == 4, "expected four public API examples")
+    require(len(examples) == 5, "expected five public API examples")
     intro = (directory / "README.mbt.md").read_text(encoding="utf-8")
     snippets = re.findall(r"(?ms)^~~~mbt nocheck\n(.*?)^~~~$", intro)
     require(len(snippets) == 1, "expected a getting-started snippet")
@@ -133,15 +134,17 @@ def check_examples(directory):
     code = "\n".join("fn demo%d() -> Unit {\n%s}\n" % (i, snippet)
                      for i, snippet in enumerate(examples))
     (demo / "main.mbt").write_text(
-        code + "\nfn main {\n  demo0()\n  demo1()\n  demo2()\n  demo3()\n  demo4()\n}\n", encoding="utf-8")
+        code + "\nfn main {\n  demo0()\n  demo1()\n  demo2()\n  demo3()\n  demo4()\n  demo5()\n}\n", encoding="utf-8")
     run = subprocess.run(["moon", "run", "usage", "--target", "native", "--frozen",
                           "--release", "--deny-warn"], cwd=directory,
                          stdout=subprocess.PIPE, check=True, text=True)
-    require(len(run.stdout.splitlines()) >= 4, "examples produced no trajectory")
-    require(run.stdout.splitlines()[-4] == "3", "expected three verified additions")
-    require(run.stdout.splitlines()[-2] == "true", "expected a bounded load response")
+    require(len(run.stdout.splitlines()) >= 5, "examples produced no trajectory")
+    require(run.stdout.splitlines()[-5] == "3", "expected three verified additions")
+    require(run.stdout.splitlines()[-3] == "true", "expected a bounded load response")
     require(int(run.stdout.splitlines()[-1]) >= -1, "invalid cut index")
-    print("All five documentation examples ran against the extracted archive.")
+    require(abs(float(run.stdout.splitlines()[-2]) - 16.10873711) < 1e-6,
+            "unexpected fitted opening stress")
+    print("All six documentation examples ran against the extracted archive.")
 
 
 def main():

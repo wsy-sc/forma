@@ -81,3 +81,9 @@ test "two-cell grid with one square cut away" {
   assert_true(report.residual < 1.0e-12)
 }
 ```
+
+## Physical quadrilateral panels
+
+`factor_panel(nx, ny, solid, xy)` accepts a unit-height panel with width nx/ny, uniform outer nodes, a solid exterior rim and homogeneous left clamping. Supply physical node coordinates in interleaved row-major order, including the continuation through holes. `roller=true` releases left vertical motion except at the origin for an axial patch. Each active element uses its own mapped derivatives and four quadrature points. The full embedding must pass corner Jacobian checks.
+
+`Panel::solve_tensor` returns physical center stresses. `Panel::edge_tensors` evaluates one-sided tensors at the requested edge midpoints. IDs 4e through 4e+3 refer to top, right, bottom and left of cell e. The two routines return triples in xx, yy, xy order. Use the root package's `mesh_study` for area, force, moment, load combination and nested-grid comparisons.
