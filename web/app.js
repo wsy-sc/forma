@@ -177,15 +177,9 @@ function sync() {
 }
 function engineering(x) {
   if (!Number.isFinite(x)) return '—';
+  if(x===0)return '0';
   const [n, e] = x.toExponential(2).split('e');
-  return (
-    n +
-    ' × 10' +
-    String(+e)
-      .split('')
-      .map((c) => (c === '-' ? '⁻' : '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]))
-      .join('')
-  );
+  return n+' × 10<sup>'+Number(e)+'</sup>';
 }
 function trend() {
   if (!frames.length) {
@@ -265,6 +259,7 @@ function update() {
       ? icon('play') + '继续优化'
       : icon('reset') + '重新优化';
   $('run').disabled = !!drag;
+  $('openStudy').disabled = !f || !!drag;
   $('verify').disabled = !done || !!drag || (!nativeAvailable && primary !== 'Wasm-GC');
   $('play').innerHTML = icon(playing || running ? 'pause' : 'play');
   $('play').title = playing ? '暂停回放' : running ? '暂停优化' : !live || done ? '回放' : '继续优化';
@@ -293,7 +288,7 @@ function update() {
   $('target').textContent =
     `预算 ${model.budget}%` + (f && f.capacity < model.budget / 100 ? ' · 容量受限' : '');
   $('change').textContent = f ? f.change.toFixed(4) : '—';
-  $('residual').textContent = f ? engineering(f.residual) : '—';
+  $('residual').innerHTML = f ? engineering(f.residual) : '—';
   $('verified').innerHTML = f ? icon('verified') + '平衡校验通过' : '等待验算';
   $('verified').classList.toggle('pass', !!f);
   trend();
@@ -915,7 +910,7 @@ $('verify').onclick = async () => {
       }
       max.du = Math.max(max.du, Math.sqrt(delta / norm));
     }
-    for (const k in max) $(k).textContent = max[k] === 0 ? '0' : engineering(max[k]);
+    for (const k in max) $(k).innerHTML = max[k] === 0 ? '0' : engineering(max[k]);
     $('meter').value = cursor;
     $('compared').textContent = cursor + ' / ' + count;
   }

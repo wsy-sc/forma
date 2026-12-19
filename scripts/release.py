@@ -4,7 +4,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 root = Path(__file__).resolve().parents[1]
-top = ["moon.pkg", "moon.mod", "pkg.generated.mbti", "README.md", ".gitignore", "Forma.html"]
+top = ["LICENSE", "THIRD_PARTY_NOTICES", ".moonignore", "CORE.md", "moon.pkg", "moon.mod", "pkg.generated.mbti", "README.md", ".gitignore", "Forma.html"]
 dirs = ["cmd", "contour", "design", "docs", "examples", "fem", "scripts", "tests", "third_party", "web"]
 files = [root / path for path in top]
 files += list(root.glob("*.mbt"))

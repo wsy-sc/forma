@@ -13,16 +13,17 @@ assets = {"source": read("worker.js"), "assets": {
     "js": read("engine/forma.mjs"),
 }}
 data = json.dumps(assets, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-doc = read("index.html").replace('<link rel="stylesheet" href="style.css" />', '<style>\n'+read("style.css")+'</style>')
-for name in ("render.js", "app.js"):
+doc = read("index.html")
+for name in ("style.css", "study.css"):
+    doc = doc.replace(f'<link rel="stylesheet" href="{name}" />', '<style>\n'+read(name)+'</style>')
+for name in ("render.js", "app.js", "study.js"):
     js = read(name)
     assert "</script" not in js.lower()
     doc = doc.replace(f'<script src="{name}"></script>', f'<script>\n{js}\n</script>')
 doc = doc.replace("</head>", "<script>window.FORMA_BUNDLE="+data+"</script>\n</head>")
-notice_dir = root / "third_party/moonbit-core"
-notice = "\n".join((notice_dir/name).read_text(encoding="utf8") for name in ("LICENSE", "NOTICE"))
+notice = "\n".join((root/name).read_text(encoding="utf8") for name in ("LICENSE", "THIRD_PARTY_NOTICES"))
 assert "</script" not in notice.lower()
 doc = doc.replace("</body>", '<script type="text/plain" id="moonbit-core-notices">\n'+notice+'</script>\n</body>')
-assert 'href="style.css"' not in doc and '<script src=' not in doc and "<style>" in doc
+assert 'rel="stylesheet"' not in doc and '<script src=' not in doc and "<style>" in doc
 (root / "Forma.html").write_text(doc, encoding="utf-8")
 print("Offline Forma.html", len(doc.encode("utf-8")), "bytes")

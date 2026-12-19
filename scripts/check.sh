@@ -10,8 +10,10 @@ for target in native wasm-gc js; do
   moon test --target "$target" --release --frozen --deny-warn
 done
 bash scripts/build.sh
-for script in web/*.js tests/{bridge.mjs,browser.cjs}; do node --check "$script"; done
+for script in web/*.js tests/{bridge.mjs,study.mjs,browser.cjs}; do node --check "$script"; done
 node tests/bridge.mjs
+node tests/study.mjs
+python3 -B scripts/package_check.py
 mkdir -p _build/check
 bin=_build/native/release/build/cmd/forma/forma.exe
 for preset in reference30 reference60 mbb; do
@@ -22,12 +24,16 @@ python3 -B tests/check.py "${traces[@]}"
 python3 -B tests/strict.py _build/check/mbb.jsonl
 python3 -B tests/reject.py "${traces[@]}"
 python3 -B tests/server.py
-if [[ "${1:-}" == "--full" ]]; then
+if [[ "${1:-}" == "--full" || "${1:-}" == "--e2e" ]]; then
   for preset in reference30 reference60; do
     moon run cmd/forma --target wasm-gc --release --frozen -- "$preset" > "_build/check/wasm-$preset.jsonl"
   done
   python3 -B tests/check.py _build/check/wasm-reference{30,60}.jsonl
   "${PYTHON:-python3}" -B tests/audit.py "${traces[@]}"
   "${PYTHON:-python3}" -B tests/snapshot.py examples/two-loads.snapshot.json
+  "${PYTHON:-python3}" -B tests/cuts.py _build/check/study.json --svg _build/check/study.svg --mutate
+fi
+if [[ "${1:-}" == "--e2e" ]]; then
+  "${PYTHON:-python3}" -B scripts/browser_check.py
 fi
 echo "All requested numerical and transport checks passed."

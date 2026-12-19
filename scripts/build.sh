@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p web/engine
+cp LICENSE THIRD_PARTY_NOTICES web/engine/
 for target in wasm-gc js; do
   moon build cmd/worker --target "$target" --release --frozen --deny-warn
 done

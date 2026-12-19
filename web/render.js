@@ -372,7 +372,7 @@ function drawStage(
       else ty += cy < 80 ? 19 : -19;
       tx = clamp(tx, 34, W - 34);
       ty = clamp(ty, 54, H - 78);
-      const label = `F${loads.length === 2 ? (idx ? 'ʙ' : 'ᴀ') : ''} = ${mag.toFixed(1)}`;
+      const label = `F${loads.length === 2 ? (idx ? 'B' : 'A') : ''} = ${mag.toFixed(1)}`;
       ctx.fillStyle = '#ffffffef';
       ctx.beginPath();
       ctx.roundRect(tx - 26, ty - 10, 52, 20, 4);

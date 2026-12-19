@@ -39,6 +39,51 @@ async function run() {
       const [result] = await Promise.all([page.waitForEvent('download'), click('#' + id)]);
       return fs.readFile(await result.path());
     }
+    async function study(two=false) {
+      const at=await text('current');
+      await click('#openStudy');
+      await el('studyBody').waitFor({state:'visible'});
+      assert.equal(await text('verdict'),'通过检验');
+      assert.equal(await el('cutSVG').isEnabled(),true);
+      const bars=page.locator('#cutBars button');
+      assert.ok(await bars.count()>=19);
+      if(two){
+        assert.equal(await text('cutLevel'),'0.65');
+        assert.equal(await text('cutCount'),'463 / 1200 格');
+        await screenshot('study');
+        await click('#atHalf');
+        assert.equal(await text('verdict'),'材料超预算');
+        assert.equal(await el('cutSVG').isDisabled(),true);
+        await click('#atFault');
+        assert.equal(await text('verdict'),'结构失效');
+        assert.match(await text('cutReason'),/2 个点接触/);
+        assert.equal(await text('cutC'),'—');
+        assert.equal(await el('cutSVG').isDisabled(),true);
+        await screenshot('fault');
+        await click('#atBest');
+        const fetchFile=async id=>{
+          const [dl]=await Promise.all([page.waitForEvent('download'),click('#'+id)]);
+          return fs.readFile(await dl.path());
+        };
+        const raw=await fetchFile('cutJSON'),svg=await fetchFile('cutSVG');
+        const parsed=JSON.parse(raw);
+        assert.equal(parsed.cuts[parsed.selected].cells,463);
+        assert.equal(parsed.selected,parsed.recommended);
+        assert.match(svg.toString(),/<path.*evenodd/);
+        if(capture){
+          await fs.writeFile(path.join(capture,'study.json'),raw);
+          await fs.writeFile(path.join(capture,'study.svg'),svg);
+        }
+        await button('cutViews',1);
+        await screenshot('cut-stress');
+        await button('cutViews',2);
+        await el('cutCase').selectOption('1');
+        assert.ok((await text('cutLegend')).includes('位移'));
+        await screenshot('cut-deformed');
+      }
+      await click('#closeStudy');
+      assert.equal(await text('current'),at);
+    }
     async function verify() {
       await click('#verify');
       await page.waitForFunction(
@@ -80,22 +125,27 @@ async function run() {
       await text('residual'),
     );
     await screenshot('desktop');
+    await study();
     await verify();
     if (base !== file) {
       await el('file').setInputFiles(path.resolve(__dirname, '../examples/two-loads.json'));
       await page.waitForFunction(() => !document.querySelector('#cases').hidden);
       await settle();
       await verify();
+      await study(true);
       assert.deepEqual(errors, []);
       return;
     }
     await click('#back');
+    await page.waitForFunction(()=>+document.querySelector('#current').textContent===+document.querySelector('#total').textContent-1);
     assert.equal(+(await text('current')), +(await text('total')) - 1);
     await click('#next');
+    await page.waitForFunction(()=>document.querySelector('#current').textContent===document.querySelector('#total').textContent);
     assert.equal(await text('current'), await text('total'));
     await click('#play');
     await page.waitForFunction(() => Number(document.querySelector('#current').textContent) < 15);
     await click('#play');
+    await page.waitForFunction(()=>document.querySelector('#play').title!=='暂停回放');
     const n = await text('current');
     await page.waitForTimeout(160);
     assert.equal(await text('current'), n);
@@ -159,6 +209,7 @@ async function run() {
     await click('#extra');
     await settle();
     await screenshot('edited');
+    await study(true);
     await verify();
     const sample = await download('snapshot');
     const snapshot = JSON.parse(sample);
@@ -199,6 +250,15 @@ async function run() {
     assert.ok((await text('notice')).includes('断开'));
     await click('#reset');
     await settle();
+    await el('timeline').press('Home');
+    await page.waitForFunction(()=>document.querySelector('#current').textContent==='1');
+    await click('#openStudy');
+    await el('studyBody').waitFor({state:'visible'});
+    assert.equal(await el('atBest').isDisabled(),true);
+    assert.equal(await el('cutSVG').isDisabled(),true);
+    await page.keyboard.press('Escape');
+    await click('#twoLoads');await settle();
+    assert.equal(await text('compliance'),'138.31');
     await click('#expand');
     await page.keyboard.press('Escape');
     await click('#guide');
@@ -217,6 +277,13 @@ async function run() {
         'layout at ' + width,
       );
       await screenshot('view-' + width);
+      if(width===390||width===320){
+        await click('#openStudy');
+        await el('studyBody').waitFor({state:'visible'});
+        assert.ok(await el('study').evaluate(el=>el.scrollWidth<=el.clientWidth),'study at '+width);
+        await screenshot('study-'+width);
+        await click('#closeStudy');
+      }
     }
     assert.deepEqual(errors, []);
     console.log('PASS offline editing, cancellation, timeline, masks, exports, import, mobile widths');
