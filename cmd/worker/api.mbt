@@ -13,6 +13,7 @@ let state : State = { problem: None, session: None, frame: None, error: "", }
 
 ///|
 fn reject(reason : String) -> Int32 {
+  outline.data = ""
   state.error = reason
   state.session = None
   state.frame = None
@@ -27,6 +28,7 @@ pub fn init_problem(
   budget : Double,
   radius : Double,
 ) -> Int32 {
+  outline.data = ""
   state.problem = None
   state.frame = None
   state.session = None

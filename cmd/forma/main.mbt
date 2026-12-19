@@ -5,10 +5,70 @@ fn fail(message : String) -> Unit {
 }
 
 ///|
+/// Batch reports start from the converged physical density. The SVG follows
+/// exactly the same audited recommendation and sequence of additions as JSON.
+fn print_batch(
+  action : String,
+  p : @topopt.Problem,
+  frame : @topopt.Frame,
+) -> Unit {
+  let report = match
+    @topopt.study(p, frame.density, source_iteration=frame.iteration) {
+    Err(e) => {
+      fail(e)
+      return
+    }
+    Ok(r) => r
+  }
+  if action == "study" {
+    println(@json.to_json(report).stringify())
+    return
+  }
+  if report.recommended < 0 {
+    fail("no verified cut within budget")
+    return
+  }
+  let cut = report.cuts[report.recommended]
+  let solid = if action == "solid-svg" {
+    cut.solid
+  } else {
+    let reinforcement = match
+      @topopt.reinforce(
+        p,
+        frame.density,
+        cut.threshold,
+        source_iteration=frame.iteration,
+      ) {
+      Err(e) => {
+        fail(e)
+        return
+      }
+      Ok(r) => r
+    }
+    if action == "reinforce" {
+      println(@json.to_json(reinforcement).stringify())
+      return
+    }
+    let mask = reinforcement.initial.copy()
+    for step in reinforcement.steps {
+      mask[step.cell] = true
+    }
+    mask
+  }
+  match @contour.solid_svg(p.nx, p.ny, solid) {
+    Err(e) => fail(e)
+    Ok(svg) => println(svg)
+  }
+}
+
+///|
 fn main {
   let args = @env.args()
   let action = if args.length() >= 3 { args[args.length() - 2] } else { "" }
-  let batch = action == "study" || action == "solid-svg"
+  let batch = action == "study" ||
+    action == "solid-svg" ||
+    action == "reinforce" ||
+    action == "reinforced-svg"
   let mode = if args.length() > 1 { args[args.length() - 1] } else { "--help" }
   let reference = mode == "reference30" || mode == "reference60"
   if batch && reference {
@@ -27,6 +87,12 @@ fn main {
       println("forma study <strict preset|Problem JSON> -> binary audit JSON")
       println(
         "forma solid-svg <strict preset|Problem JSON> -> recommended cell geometry",
+      )
+      println(
+        "forma reinforce <strict preset|Problem JSON> -> reinforcement report JSON",
+      )
+      println(
+        "forma reinforced-svg <strict preset|Problem JSON> -> reinforced cell geometry",
       )
       return
     }
@@ -67,29 +133,7 @@ fn main {
           if !frame.converged {
             continue
           }
-          let report = match
-            @topopt.study(p, frame.density, source_iteration=frame.iteration) {
-            Err(e) => {
-              fail(e)
-              return
-            }
-            Ok(r) => r
-          }
-          if action == "study" {
-            println(@json.to_json(report).stringify())
-          } else if report.recommended < 0 {
-            fail("no verified cut within budget")
-          } else {
-            match
-              @contour.solid_svg(
-                p.nx,
-                p.ny,
-                report.cuts[report.recommended].solid,
-              ) {
-              Err(e) => fail(e)
-              Ok(svg) => println(svg)
-            }
-          }
+          print_batch(action, p, frame)
           return
         }
         println(@json.to_json(frame).stringify())

@@ -28,6 +28,7 @@ pub fn begin_outline(nx : Int32, ny : Int32) -> Int32 {
 ///|
 #export_name("setDensity")
 pub fn set_density(i : Int32, v : Double) -> Int32 {
+  outline.data = ""
   if i < 0 ||
     i >= outline.values.length() ||
     !v.is_finite() ||

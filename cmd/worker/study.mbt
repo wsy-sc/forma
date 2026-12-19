@@ -18,6 +18,39 @@ pub fn build_study(iteration : Int32) -> Int32 {
 }
 
 ///|
+/// Analyze a caller-selected cut from the original density. All work and
+/// candidate scores are recomputed from the supplied problem by MoonBit.
+#export_name("buildReinforcement")
+pub fn build_reinforcement(
+  iteration : Int32,
+  threshold : Double,
+  limit : Int32,
+) -> Int32 {
+  outline.data = ""
+  guard state.problem is Some(p) else {
+    return reject("missing reinforcement problem")
+  }
+  if p.nx != outline.nx || p.ny != outline.ny {
+    return reject("reinforcement mesh mismatch")
+  }
+  match
+    @forma.reinforce(
+      p,
+      outline.values,
+      threshold,
+      source_iteration=iteration,
+      limit~,
+    ) {
+    Err(e) => reject(e)
+    Ok(r) => {
+      state.error = ""
+      outline.data = @json.to_json(r).stringify()
+      outline.data.length()
+    }
+  }
+}
+
+///|
 /// Supply exactly the boolean grid of the selected solve. Never re-threshold
 /// rounded display values and never interpolate the numerical geometry.
 #export_name("solidOutline")

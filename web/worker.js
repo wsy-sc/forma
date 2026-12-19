@@ -36,18 +36,25 @@ function checked(result) {
   throw Error(msg || 'MoonBit error');
 }
 function fillProblem(p) {
-  checked(api.init(p.nx, p.ny, p.budget, p.radius));
-  p.mask.forEach((kind, i) => {
-    if (kind) checked(api.mask(i, kind));
-  });
-  p.fixed.forEach((active, i) => {
-    if (active) checked(api.fix(i));
-  });
+  checked(api.init(checkedInteger(p.nx), checkedInteger(p.ny), p.budget, p.radius));
+  const n = p.nx * p.ny,
+    dofs = 2 * (p.nx + 1) * (p.ny + 1);
+  if (p.mask.length !== n || p.fixed.length !== dofs) throw Error('掩膜或支撑与网格尺寸不一致');
+  for (let i = 0; i < n; i++) {
+    if (p.mask[i] !== 0) checked(api.mask(i, checkedInteger(p.mask[i])));
+  }
+  for (let i = 0; i < dofs; i++) {
+    if (typeof p.fixed[i] !== 'boolean') throw Error('无效支撑');
+    if (p.fixed[i]) checked(api.fix(i));
+  }
   for (const load of p.loads) {
+    if (load.force.length !== dofs) throw Error('载荷与网格尺寸不一致');
     checked(api.addCase(load.weight));
-    load.force.forEach((v, i) => {
-      if (v) checked(api.force(i, v));
-    });
+    for (let i = 0; i < dofs; i++) {
+      const v = load.force[i];
+      if (!Number.isFinite(v)) throw Error('无效载荷');
+      if (v !== 0) checked(api.force(i, v));
+    }
   }
 }
 function vector(id, n, offset = 0) {
@@ -116,21 +123,36 @@ function schedule() {
     }
   }, 0);
 }
+// WebAssembly converts JS numbers to i32 before MoonBit can check them.
+// Reject wraparound and fractional values at this boundary.
+function checkedInteger(value) {
+  if (!Number.isInteger(value) || value < 0 || value > 2147483647) throw Error('无效整数参数');
+  return value;
+}
+function buildReport(data) {
+  const { type, nx, ny, density } = data;
+  if (api.beginOutline(checkedInteger(nx), checkedInteger(ny)) < 0) throw Error('无效网格');
+  if (density?.length !== nx * ny) throw Error('密度与网格尺寸不一致');
+  for (let i = 0; i < density.length; i++) {
+    const v = type === 'solid' && typeof density[i] === 'boolean' ? +density[i] : density[i];
+    if (!Number.isFinite(v) || api.setDensity(i, v) < 0) throw Error('无效密度');
+  }
+  if (type === 'solid') return checked(api.solidOutline());
+  if (type === 'outline') return api.extractOutline(0.5);
+  const p = data.model;
+  if (p?.nx !== nx || p?.ny !== ny) throw Error('模型与网格尺寸不一致');
+  fillProblem(p);
+  const iteration = checkedInteger(data.iteration);
+  if (type === 'study') return checked(api.buildStudy(iteration));
+  if (!Number.isFinite(data.threshold)) throw Error('无效阈值');
+  const limit = checkedInteger(data.limit === undefined ? 32 : data.limit);
+  return checked(api.buildReinforcement(iteration, data.threshold, limit));
+}
 self.onmessage = async ({ data }) => {
   try {
-    if (['outline', 'study', 'solid'].includes(data.type)) {
-      await loadEngine(false);
-      if (api.beginOutline(data.nx, data.ny) < 0) throw Error('无效网格');
-      data.density.forEach((v, i) => {
-        if (api.setDensity(i, v) < 0) throw Error('无效密度');
-      });
-      if (data.type === 'study') fillProblem(data.model);
-      const len =
-        data.type === 'study'
-          ? checked(api.buildStudy(data.iteration))
-          : data.type === 'solid'
-            ? checked(api.solidOutline())
-            : api.extractOutline(0.5);
+    if (['outline', 'study', 'solid', 'reinforce'].includes(data.type)) {
+      await loadEngine(data.useJS);
+      const len = buildReport(data);
       if (len < 0) throw Error('轮廓提取失败');
       const codes = new Uint16Array(len);
       for (let i = 0; i < len; i++) codes[i] = api.outlineUnit(i);
