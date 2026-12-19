@@ -196,6 +196,30 @@ pub fn Factor::solve(
   self : Factor,
   force : FixedArray[Double],
 ) -> Result[Solution, String] {
+  self.solve_field(force, None)
+}
+
+///|
+/// Solve once and retain the signed center stresses in triples
+/// (sigma_x, sigma_y, tau_xy). Void cells have three zero entries.
+/// Unlike equivalent stress, these components superpose linearly.
+pub fn Factor::solve_tensor(
+  self : Factor,
+  force : FixedArray[Double],
+) -> Result[(Solution, FixedArray[Double]), String] {
+  let tensor = FixedArray::make(3 * self.mesh.modulus.length(), 0.0)
+  match self.solve_field(force, Some(tensor)) {
+    Err(e) => Err(e)
+    Ok(s) => Ok((s, tensor))
+  }
+}
+
+///|
+fn Factor::solve_field(
+  self : Factor,
+  force : FixedArray[Double],
+  tensor : FixedArray[Double]?,
+) -> Result[Solution, String] {
   if validate_load(self.mesh, force) is Some(reason) {
     return Err(reason)
   }
@@ -212,7 +236,7 @@ pub fn Factor::solve(
       u[i] = reduced[self.eq[i]]
     }
   }
-  match recover(self.mesh, force, u) {
+  match recover(self.mesh, force, u, tensor?) {
     Ok(s) if s.compliance <= 0.0 || s.energy <= 0.0 =>
       Err("nonpositive work or energy at working precision")
     result => result

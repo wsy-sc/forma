@@ -41,6 +41,7 @@ fn recover(
   mesh : Mesh,
   force : FixedArray[Double],
   u : FixedArray[Double],
+  tensor? : FixedArray[Double],
 ) -> Result[Solution, String] {
   let nx = mesh.nx
   let fixed = mesh.fixed
@@ -97,6 +98,11 @@ fn recover(
     ce[e] = scale * (xx * ex + yy * ey + xy * g + bend * (hx * hx + hy * hy))
     energy += modulus * ce[e]
     stress[e] = k * (xx * xx - xx * yy + yy * yy + 3.0 * xy * xy).sqrt()
+    if tensor is Some(t) {
+      t[3 * e] = k * xx
+      t[3 * e + 1] = k * yy
+      t[3 * e + 2] = k * xy
+    }
     if !ce[e].is_finite() || !stress[e].is_finite() {
       return Err("nonfinite element energy or stress")
     }

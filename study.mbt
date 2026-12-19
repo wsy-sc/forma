@@ -47,6 +47,7 @@ fn evaluate_loads(
   p : Problem,
   factor : @fem.Factor,
   solid : FixedArray[Bool],
+  tensors? : Array[FixedArray[Double]],
 ) -> Result[CutSolution, String] {
   let cases = []
   let displacements = []
@@ -55,9 +56,19 @@ fn evaluate_loads(
   let mut energy = 0.0
   let mut residual = 0.0
   for load in p.loads {
-    let s = match factor.solve(load.force) {
-      Err(e) => return Err(e)
-      Ok(solution) => solution
+    let s = if tensors is Some(fields) {
+      match factor.solve_tensor(load.force) {
+        Err(e) => return Err(e)
+        Ok((solution, tensor)) => {
+          fields.push(tensor)
+          solution
+        }
+      }
+    } else {
+      match factor.solve(load.force) {
+        Err(e) => return Err(e)
+        Ok(solution) => solution
+      }
     }
     if check_equilibrium(s) is Err(e) {
       return Err(e)
@@ -120,6 +131,17 @@ pub fn solve_solid(
   p : Problem,
   solid : FixedArray[Bool],
 ) -> Result[CutSolution, String] {
+  match checked_binary(p, solid) {
+    Err(e) => Err(e)
+    Ok((model, f)) => evaluate_loads(model, f, solid)
+  }
+}
+
+///|
+fn checked_binary(
+  p : Problem,
+  solid : FixedArray[Bool],
+) -> Result[(Problem, @fem.Factor), String] {
   let session = match start(p) {
     Err(e) => return Err(e)
     Ok(s) => s
@@ -142,7 +164,7 @@ pub fn solve_solid(
   }
   match @fem.factor_solid(p.nx, p.ny, solid, p.fixed) {
     Err(e) => Err(e)
-    Ok(f) => evaluate_loads(p, f, solid)
+    Ok(f) => Ok((p, f))
   }
 }
 
