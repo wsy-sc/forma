@@ -9,6 +9,8 @@ import {
 // Values
 pub fn check_equilibrium(@fem.Solution) -> Result[Unit, String]
 
+pub fn envelope(Array[Load], Array[FixedArray[Double]]) -> Result[Envelope, String]
+
 pub fn preset(Int32, Int32, Int32, Double, Double) -> Result[Problem, String]
 
 pub fn start(Problem, reference? : Bool) -> Result[Session, String]
@@ -36,9 +38,20 @@ pub struct CutSolution {
   compliance : Double
   energy : Double
   residual : Double
+  envelope : Envelope
+  mixed_residual : Double
+  mixed_displacement : FixedArray[Double]
   cases : Array[Double]
   displacements : Array[FixedArray[Double]]
   stress : FixedArray[Double]
+}
+
+#derive(@json.ToJson)
+pub struct Envelope {
+  compliance : Double
+  coefficients : FixedArray[Double]
+  eigen_residual : Double
+  upper : Double
 }
 
 #derive(@json.ToJson)

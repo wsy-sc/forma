@@ -90,6 +90,58 @@ class Study:
             return "inactive"
         return None
 
+    def envelope(self, result, k, free, u, exported):
+        """Check the unweighted load ball. A multiple top eigenvalue has no unique vector."""
+        env = result["envelope"]
+        c, upper = env["compliance"], env["upper"]
+        require(finite(c) and c > 0 and finite(upper) and upper >= c, "invalid load envelope")
+        a = vector(env, "coefficients", self.f.shape[1])
+        self.gate("coefficient_norm_abs", abs(np.linalg.norm(a)-1), 1e-10)
+        require(a[np.argmax(abs(a))] > 0, "noncanonical coefficient sign")
+        for key, value, limit in (("reported_eigen_residual", env["eigen_residual"], 1e-10),
+                                  ("reported_mixed_residual", result["mixed_residual"], 1e-8)):
+            require(finite(value) and value >= 0, f"invalid {key}")
+            self.gate(key, value, limit)
+
+        # Check the FE solution and the small eigensolve independently. A bound
+        # on the exported Gram matrix need not enclose a different LU solve.
+        work = self.f.T @ exported
+        scale = np.sqrt(work.diagonal())
+        require((scale > 0).all(), "nonpositive case work")
+        corr = work / scale[:, None] / scale[None, :]
+        self.gate("reciprocity", np.max(abs(corr-corr.T)), 1e-10)
+        self.gate("negative_spectrum", max(0., -np.linalg.eigvalsh((corr+corr.T)/2)[0]), 1e-10)
+        g = 0.5*work + 0.5*work.T
+        independent = self.f.T @ u
+        independent = 0.5*independent + 0.5*independent.T
+        target = np.linalg.eigvalsh(independent)[-1]
+        actual = np.linalg.eigvalsh(g)[-1]
+        require(target > 0 and actual > 0, "nonpositive maximum compliance")
+        self.gate("envelope_rel", abs(c/target-1), 1e-7)
+        self.gate("eigenvalue_rel", abs(c/actual-1), 1e-10)
+        self.gate("upper_lu_rel", abs(upper/target-1), 1e-7)
+        self.gate("upper_deficit_rel", max(0., 1-upper/actual), 64*len(a)*np.finfo(float).eps)
+        self.gate("upper_gap_rel", abs(upper/actual-1), 1e-12)
+        residual = np.linalg.norm(g @ a - c*a)/c
+        self.gate("eigen_residual", residual, 1e-10)
+        self.gate("eigen_residual_gap", abs(residual-env["eigen_residual"]), 1e-12)
+        self.gate("lu_eigen_residual", np.linalg.norm(independent @ a - target*a)/target, 1e-7)
+
+        force, independent_u = self.f @ a, u @ a
+        displacement = vector(result, "mixed_displacement", len(force))
+        norm, scale = np.linalg.norm(force[free]), np.linalg.norm(independent_u)
+        require(norm > 0 and scale > 0, "mixed load has no free response")
+        self.gate("mixed_fixed_abs", abs(displacement[~free]).max(), 1e-12)
+        self.gate("mixed_sum_rel", np.linalg.norm(displacement-exported @ a)/scale, 1e-10)
+        self.gate("mixed_displacement_rel", np.linalg.norm(displacement-independent_u)/scale, 2e-6)
+        self.gate("mixed_lu_residual", np.linalg.norm((k @ independent_u-force)[free])/norm)
+        internal = k @ displacement
+        mixed = np.linalg.norm((internal-force)[free])/norm
+        self.gate("mixed_residual", mixed)
+        self.gate("mixed_residual_gap", abs(mixed-result["mixed_residual"]), 1e-9)
+        self.gate("mixed_work_rel", abs(force @ displacement/c-1), 1e-10)
+        self.gate("mixed_energy_rel", abs(internal @ displacement/c-1), 1e-7)
+
     def solve(self, modulus, result=None):
         # A missing cell contributes neither a matrix entry nor a free DOF.
         dofs = self.dofs[modulus > 0]
@@ -123,6 +175,7 @@ class Study:
         self.gate("fixed_abs", abs(v[~free]).max(), 1e-12)
         self.gate("displacement_rel", (np.linalg.norm(v-u, axis=0)/np.linalg.norm(u, axis=0)).max(), 2e-6)
         self.gate("free_residual", (np.linalg.norm((k@v-self.f)[free], axis=0)/self.norm).max())
+        self.envelope(result, k, free, u, v)
         sx, sy, tau = np.einsum("ij,ejk->iek", self.center, u[self.dofs])
         stress = modulus * np.sqrt(sx*sx-sx*sy+sy*sy+3*tau*tau).max(axis=1)
         self.gate("stress_abs", np.max(abs(vector(result, "stress", self.n)-stress)), 1e-7)
@@ -239,13 +292,45 @@ def mutations(report):
     for cut in report["cuts"]:
         if cut.get("result") is None:
             continue
-        for field in ("displacements", "cases", "stress"):
+        result = cut["result"]
+        env = result["envelope"]
+        tests = ["displacements", "cases", "stress", "coefficients", "sign", "compliance",
+                 "eigen_residual", "upper_low", "upper_high", "mixed_residual", "mixed_displacement"]
+        # A normalized eigenvector for the wrong eigenvalue is invalid even
+        # if the reported residual is zero. Skip only a degenerate spectrum.
+        g = study.f.T @ np.array(result["displacements"]).T
+        values, axes = np.linalg.eigh((g+g.T)/2)
+        if values[0] < values[-1]*(1-1e-6):
+            tests.append("wrong_axis")
+        for field in tests:
             forged = deepcopy(cut)
-            values = forged["result"][field]
-            if field == "displacements":
-                values = values[0]
-                forged["result"]["residual"] = 0
-            values[0] += max(1., abs(values[0]))
+            r = forged["result"]
+            e = r["envelope"]
+            if field in ("displacements", "cases", "stress"):
+                v = r[field]
+                if field == "displacements":
+                    v = v[0]
+                    r["residual"] = 0
+                v[0] += max(1., abs(v[0]))
+            elif field == "wrong_axis":
+                axis = axes[:, 0]
+                e["coefficients"] = (axis * np.sign(axis[np.argmax(abs(axis))])).tolist()
+                e["eigen_residual"] = 0
+                r["mixed_displacement"] = (np.array(r["displacements"]).T @ e["coefficients"]).tolist()
+            elif field in ("coefficients", "sign"):
+                factor = 2 if field == "coefficients" else -1
+                e["coefficients"] = [factor*x for x in e["coefficients"]]
+            elif field == "mixed_displacement":
+                r[field][np.argmax(np.abs(r[field]))] *= 2
+                r["mixed_residual"] = 0
+            elif field == "mixed_residual":
+                r[field] = 0.01
+            elif field.startswith("upper_"):
+                e["upper"] = env["compliance"] * (0.9 if field == "upper_low" else 1.1)
+            elif field == "compliance":
+                e[field] *= 1.1
+            else:
+                e[field] = 0.01
             try:
                 study.candidate(forged)
             except ValueError:
@@ -260,7 +345,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
     parser.add_argument("--svg", type=Path)
-    parser.add_argument("--index", type=int, help="zero-based SVG cut index (default recommended)")
+    parser.add_argument("--index", type=int, help="zero-based SVG cut index (default selected or recommended)")
     parser.add_argument("--mutate", action="store_true", help="also reject intentionally forged reports")
     args = parser.parse_args()
     try:
@@ -268,8 +353,9 @@ if __name__ == "__main__":
         with np.errstate(all="raise", under="ignore"):
             summary = verify(data)
             if args.svg:
-                idx = summary["recommended"] if args.index is None else args.index
-                require(0 <= idx < len(data["cuts"]), "provide a valid zero-based --index")
+                idx = data.get("selected", summary["recommended"]) if args.index is None else args.index
+                require(type(idx) is int and 0 <= idx < len(data["cuts"]), "provide a valid zero-based --index")
+                require(data["cuts"][idx]["within_budget"] and data["cuts"][idx].get("result"), "SVG requires a verified candidate within budget")
                 scan_svg(args.svg.read_text(encoding="utf-8"), summary["nx"], summary["ny"],
                          data["cuts"][idx]["solid"])
                 summary["svg_index"] = idx

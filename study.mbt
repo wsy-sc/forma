@@ -6,6 +6,9 @@ pub struct CutSolution {
   compliance : Double
   energy : Double
   residual : Double
+  envelope : Envelope
+  mixed_residual : Double
+  mixed_displacement : FixedArray[Double]
   cases : Array[Double]
   displacements : Array[FixedArray[Double]]
   stress : FixedArray[Double]
@@ -43,6 +46,7 @@ pub struct Study {
 fn evaluate_loads(
   p : Problem,
   factor : @fem.Factor,
+  solid : FixedArray[Bool],
 ) -> Result[CutSolution, String] {
   let cases = []
   let displacements = []
@@ -70,7 +74,42 @@ fn evaluate_loads(
   if !c.is_finite() || !energy.is_finite() || c <= 0.0 || energy <= 0.0 {
     return Err("invalid weighted field")
   }
-  Ok({ compliance: c, energy, residual, cases, displacements, stress, })
+  // Mix unweighted loads and their independently solved displacements.
+  // Reintegrate internal forces on the binary geometry, with no new factor.
+  let worst = match envelope(p.loads, displacements) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  let force = FixedArray::make(p.fixed.length(), 0.0)
+  let mixed_displacement = FixedArray::make(force.length(), 0.0)
+  for j, a in worst.coefficients {
+    for i in 0..<force.length() {
+      force[i] += a * p.loads[j].force[i]
+      mixed_displacement[i] += a * displacements[j][i]
+    }
+  }
+  let audit = match
+    @fem.audit_solid(p.nx, p.ny, solid, p.fixed, force, mixed_displacement) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  if check_equilibrium(audit) is Err(e) {
+    return Err(e)
+  }
+  if (audit.compliance / worst.compliance - 1.0).abs() > 1.0e-8 {
+    return Err("spectral compliance and work disagree")
+  }
+  Ok({
+    compliance: c,
+    energy,
+    residual,
+    cases,
+    displacements,
+    stress,
+    envelope: worst,
+    mixed_residual: audit.residual,
+    mixed_displacement,
+  })
 }
 
 ///|
@@ -88,7 +127,7 @@ fn sample_cut(p : Problem, rho : FixedArray[Double], threshold : Double) -> Cut 
     p.budget * rho.length().to_double() + 1.0e-9
   let measured = match @fem.factor_solid(p.nx, p.ny, solid, p.fixed) {
     Err(reason) => Err(reason)
-    Ok(k) => evaluate_loads(p, k)
+    Ok(k) => evaluate_loads(p, k, solid)
   }
   let (error, result) = match measured {
     Err(reason) => (reason, None)
@@ -184,9 +223,19 @@ pub fn study(
     Err(e) => return Err(e)
     Ok(k) => k
   }
-  let source = match evaluate_loads(p, factor) {
-    Err(e) => return Err(e)
-    Ok(s) => s
+  let mut source_compliance = 0.0
+  for load in p.loads {
+    let s = match factor.solve(load.force) {
+      Err(e) => return Err(e)
+      Ok(s) => s
+    }
+    if check_equilibrium(s) is Err(e) {
+      return Err(e)
+    }
+    source_compliance += s.compliance * load.weight
+  }
+  if !source_compliance.is_finite() || source_compliance <= 0.0 {
+    return Err("invalid source objective")
   }
   let cuts : Array[Cut] = []
   let mut recommended = -1
@@ -206,7 +255,7 @@ pub fn study(
     density: rho,
     source_iteration,
     source_volume,
-    source_compliance: source.compliance,
+    source_compliance,
     cuts,
     recommended,
   })
