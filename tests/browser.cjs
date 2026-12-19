@@ -51,6 +51,9 @@ async function run() {
       assert.ok(await el('meshSave').isDisabled());
       await el('meshBody').waitFor({ state: 'visible' });
       assert.equal(await text('meshBefore'), '30.951');
+      assert.equal(await text('meshAfter'), '18.274');
+      const [pairDownload] = await Promise.all([page.waitForEvent('download'), click('#meshSave')]);
+      if (capture) await pairDownload.saveAs(path.resolve(capture, 'mesh-pair.json'));
       await click('#meshCases button:first-child');
       await el('meshBody').waitFor({ state: 'visible' });
       assert.equal(await text('meshBefore'), '27.622');
