@@ -285,3 +285,20 @@ include process startup, JSON I/O, the initial cut and the search. The fast
 path also rechecks accepted moves and computes the density-first control.
 Compilation, SIMP and Python verification are outside the clock. The ratio
 is specific to this fixture and machine.
+
+## Continuous stress envelope
+
+[stress.mjs](stress.mjs) checks the Native report against the two Worker targets.
+It also compares 360 directional responses, invalid inputs, stale fields and a
+separate eight-load fixture. [stress.py](stress.py) assembles the binary Q4 system,
+solves each combined right-hand side with sparse LU and uses an independent SVD
+at every active cell. The probe file is a local test output.
+
+~~~sh
+bash scripts/build.sh
+node tests/stress.mjs
+OPENBLAS_NUM_THREADS=1 python3 -B tests/stress.py _build/check/stress.json --probes _build/check/probes.json --mutate
+OPENBLAS_NUM_THREADS=1 python3 -B tests/stress.py _build/check/stress-eight.json --mutate
+~~~
+
+See [the measurements](../docs/COMPASS.md) for the numerical gates and scope.

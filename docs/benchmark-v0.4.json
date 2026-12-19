@@ -1,0 +1,39 @@
+{
+  "moon": "moon 0.1.20261207 (454d7df 2026-12-07)",
+  "platform": [
+    "Linux",
+    "x86_64"
+  ],
+  "input_sha256": "8ebdf1007adc8d5a473d24bb487fd959390229ce3e46e525be84e15c369df61b",
+  "clock": "perf_counter_ns, Native processes including input and path output",
+  "warmups_per_mode": 1,
+  "order": "alternating pairs, direct first after warm-up",
+  "samples_ms": {
+    "fast": [
+      62.614116,
+      61.149586,
+      65.141289,
+      59.444243,
+      62.232341,
+      64.74886
+    ],
+    "direct": [
+      3590.332563,
+      3739.873649,
+      3520.296263,
+      3874.869366,
+      3544.979613,
+      3626.800693
+    ]
+  },
+  "median_ms": {
+    "fast": 62.4232285,
+    "direct": 3608.566628
+  },
+  "direct_over_fast_median": 57.8080742491555,
+  "steps": 17,
+  "candidates": 3394,
+  "finish_peak": 203.3343672680281,
+  "max_gain_abs": 3.9815972741052974e-10,
+  "max_gain_diff_over_direct_peak": 1.9277272482344653e-12
+}

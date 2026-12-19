@@ -74,3 +74,10 @@ Native `Frame` 含完整设计、梯度、单元功、支反力和场数据。`d
 ### 回放与独立复核
 
 `web/reinforce.js` 按加格记录回放。`web/trial.js` 用独立 Worker 调用 `@forma.solve_solid` 重解用户选出的布局，不改动原设计。`web/refine.js` 从删减完成后开始回放交换，应力、位移与 SVG 使用最终布局。`tests/reinforce.mjs` 对比 Native、Wasm-GC 和 JS 的编辑路径、数值与导出。`tests/reinforce.py` 和 `tests/refine.py` 用 SciPy 重新组装并分解稀疏系统，独立核对最不利柔顺度与平衡。逐候选复算和 27 组对照实验的口径见[验证说明](../tests/README.md#reinforcement-and-budget-repair)。
+
+## 0.4.0 · 载荷空间与连续应力包络
+
+1. `@forma.load_space` 复用 `solve_solid` 的预算、锁定格和支撑检查。刚度矩阵只分解一次。`@fem.Factor::solve_tensor` 为每个工况保留单元中心三个带符号的应力分量，普通求解无需保存这些数组。
+2. `LoadSpace::stress_map` 计算对称柔度矩阵、每格的等效应力上界和对应系数。对有 m 个载荷的模型，每格只求解阶数为 min(3, m) 的对称特征问题，再把解代回 m 维系数空间。最大主特征残差单独记录。复杂度与原理见[载荷罗盘](COMPASS.md)。
+3. `LoadSpace::probe` 组合原始力和基位移，重新积分内力并检查外功。各格应力先按张量叠加再求等效值。输入、结果与内部基底各有独立数组。临界格的报告保留整个位移向量，供外部复算。
+4. `web/compass.js` 只在双工况、预算内的可解实体上启动专用 Worker。每个角度通过 `probeLoads` 取得完整受检响应。拖动期间仅保留最新目标，关闭即终止任务。更改模型或几何会使原有基底失效。连续包络不对应单次共同加载，因此隐藏载荷箭头。
