@@ -97,6 +97,12 @@
 
 所有数值求解和 SVG 几何提取均由 MoonBit 标准库与项目代码完成。浏览器不依赖 CDN、外部数值库或远程计算服务。Python 用于构建打包、可选开发服务和独立测试。
 
+## 在线部署
+
+[验证与部署工作流](.github/workflows/verify.yml)在主分支和拉取请求上验证三个编译目标、独立数值复算、解包后的文档和源码重建。主分支通过后会上传含 `index.html`、`LICENSE` 和 `THIRD_PARTY_NOTICES` 的站点归档。未开启 Pages 时只保留归档，工作流摘要给出设置入口。
+
+首次部署需在仓库的 **Settings → Pages → Source** 选择 **GitHub Actions**。在 **Actions → Verify and deploy Forma → Run workflow** 选择 `main` 即可部署。之后推送主分支会自动更新站点。离线打开 `Forma.html` 不依赖站点状态。
+
 ## 开发与复现
 
 在 Linux 或 WSL 项目根目录运行。发布构建需要 MoonBit、标准库、C 工具链与 Python 3。基础回归需要支持 Wasm-GC 的 Node.js，完整独立复算还需要 NumPy 和 SciPy。实测版本见[验证记录](docs/COMPASS.md)。

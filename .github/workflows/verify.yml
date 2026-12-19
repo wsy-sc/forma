@@ -14,6 +14,8 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    outputs:
+      pages_enabled: ${{ steps.site.outputs.enabled }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,10 +54,23 @@ jobs:
         with:
           path: ${{ runner.temp }}/forma-pages
           retention-days: 7
+      - name: Check the repository Pages setting
+        id: site
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          enabled=$(gh api "repos/$GITHUB_REPOSITORY" --jq '.has_pages')
+          [[ "$enabled" == true || "$enabled" == false ]]
+          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
+          if [[ "$enabled" == false ]]; then
+            echo "::warning::Enable GitHub Actions under Settings > Pages, then run this workflow again."
+            echo "Site staged. [Enable GitHub Actions in Pages settings]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/settings/pages), then use Run workflow on main." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   deploy:
     needs: verify
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: needs.verify.outputs.pages_enabled == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
