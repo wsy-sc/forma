@@ -100,3 +100,35 @@ pub fn solve_solid() -> Int32 {
     }
   }
 }
+
+///|
+/// The UI passes the selected threshold, never a modified source objective.
+#export_name("buildRefinement")
+pub fn build_refinement(
+  iteration : Int32,
+  threshold : Double,
+  limit : Int32,
+) -> Int32 {
+  outline.data = ""
+  guard state.problem is Some(p) else {
+    return reject("missing refinement problem")
+  }
+  if p.nx != outline.nx || p.ny != outline.ny {
+    return reject("refinement mesh mismatch")
+  }
+  match
+    @forma.refine(
+      p,
+      outline.values,
+      threshold,
+      source_iteration=iteration,
+      limit~,
+    ) {
+    Err(e) => reject(e)
+    Ok(path) => {
+      state.error = ""
+      outline.data = @json.to_json(path).stringify()
+      outline.data.length()
+    }
+  }
+}

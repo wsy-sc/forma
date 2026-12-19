@@ -91,10 +91,7 @@ function verify(r) {
       if (g === -1) continue;
       assert.ok(Number.isFinite(g) && g >= 0 && !solid[i] && p.mask[i] === 0);
       assert.ok(
-        solid[i - nx] ||
-          solid[i + nx] ||
-          (i % nx && solid[i - 1]) ||
-          (i % nx < nx - 1 && solid[i + 1]),
+        solid[i - nx] || solid[i + nx] || (i % nx && solid[i - 1]) || (i % nx < nx - 1 && solid[i + 1]),
       );
     }
     const max = Math.max(...gains),
@@ -137,12 +134,12 @@ test('Native and both worker targets agree on the complete gain fields, decision
     );
     assert.deepEqual(r.baseline_cells, reference.baseline_cells);
     compare(r, reference);
-    const trial = await dispatch({type:'trial',nx,ny,model:p,density:solid},useJS);
+    const trial = await dispatch({ type: 'trial', nx, ny, model: p, density: solid }, useJS);
     assert.equal(trial.type, 'trial', trial.message);
-    compare(JSON.parse(decode(trial.codes)),reference.finish);
-    for (const wrong of [Array(nx*ny).fill(1), source.density, Array(nx*ny).fill(false)]) {
-      const rejected = await dispatch({type:'trial',nx,ny,model:p,density:wrong},useJS);
-      assert.equal(rejected.type,'error');
+    compare(JSON.parse(decode(trial.codes)), reference.finish);
+    for (const wrong of [Array(nx * ny).fill(1), source.density, Array(nx * ny).fill(false)]) {
+      const rejected = await dispatch({ type: 'trial', nx, ny, model: p, density: wrong }, useJS);
+      assert.equal(rejected.type, 'error');
     }
     const drawing = await dispatch({ type: 'solid', nx, ny, density: solid }, useJS);
     assert.equal(drawing.type, 'solid', drawing.message);
@@ -164,8 +161,7 @@ test('Native and both worker targets agree on the complete gain fields, decision
 
 test('short-lived reports reject stale, incomplete and ineligible inputs and honor the step limit', () => {
   for (const api of [wasm, js]) {
-    const build = (t = cut.threshold, limit = 1) =>
-      api.buildReinforcement(source.source_iteration, t, limit);
+    const build = (t = cut.threshold, limit = 1) => api.buildReinforcement(source.source_iteration, t, limit);
     function refused(status) {
       assert.equal(status, -1);
       assert.equal(api.outlineUnit(0), -1);
@@ -228,11 +224,48 @@ test('worker rejects bad messages without leaking data or truncating oversized i
 });
 
 test('CLI rejects loose reference trajectories and invalid problem JSON before emitting geometry', () => {
-  for (const mode of ['reinforce', 'reinforced-svg']) {
+  for (const mode of ['reinforce', 'reinforced-svg', 'refine', 'refined-svg']) {
     for (const arg of ['reference30', 'reference60', '{}']) {
       const bad = spawnSync(bin, [mode, arg], { encoding: 'utf8' });
       assert.equal(bad.status, 2);
       assert.ok(JSON.parse(bad.stdout).error);
     }
   }
+});
+
+test('fixed-volume refinement agrees across Native and both workers, including the final SVG', async () => {
+  const report = cli('refine'),
+    svg = cli('refined-svg');
+  const reference = JSON.parse(report);
+  assert.deepEqual(reference.initial, cut.solid);
+  assert.deepEqual(reference.removed, []);
+  compare(reference.feasible, reference.start);
+  assert.equal(reference.swaps.length, 6);
+  const solid = reference.initial.slice();
+  let peak = reference.feasible.envelope.compliance;
+  for (const step of reference.swaps) {
+    assert.ok(solid[step.out_cell] && !solid[step.in_cell]);
+    solid[step.out_cell] = false;
+    solid[step.in_cell] = true;
+    assert.ok(step.peak < peak * (1 - 1e-8) && step.residual <= 1e-8);
+    peak = step.peak;
+  }
+  close(peak, reference.finish.envelope.compliance);
+  assert.equal(solid.filter(Boolean).length, cut.cells);
+  for (const useJS of [false, true]) {
+    const out = await dispatch({ ...request, type: 'refine', limit: 6 }, useJS);
+    assert.equal(out.type, 'refine', out.message);
+    compare(JSON.parse(decode(out.codes)), reference);
+    const drawing = await dispatch({ type: 'solid', nx, ny, density: solid }, useJS);
+    assert.equal(drawing.type, 'solid', drawing.message);
+    assert.equal(decode(drawing.codes), svg.trim());
+    for (const limit of [-1, 13, 2 ** 32 + 1, 1.1]) {
+      const refused = await dispatch({ ...request, type: 'refine', limit }, useJS);
+      assert.equal(refused.type, 'error');
+      assert.equal(refused.codes, undefined);
+    }
+  }
+  mkdirSync('_build/check', { recursive: true });
+  writeFileSync('_build/check/refine.json', report);
+  writeFileSync('_build/check/refine.svg', svg);
 });

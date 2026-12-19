@@ -24,12 +24,49 @@ fn print_batch(
     println(@json.to_json(report).stringify())
     return
   }
-  if report.recommended < 0 {
+  let refining = action == "refine" || action == "refined-svg"
+  let mut seed = report.recommended
+  if refining && seed < 0 {
+    // The least over-budget stable cut is only a starting point.
+    for i, c in report.cuts {
+      if c.result is Some(_) && (seed < 0 || c.cells < report.cuts[seed].cells) {
+        seed = i
+      }
+    }
+  }
+  if seed < 0 {
     fail("no verified cut within budget")
     return
   }
-  let cut = report.cuts[report.recommended]
-  let solid = if action == "solid-svg" {
+  let cut = report.cuts[seed]
+  let solid = if refining {
+    let path = match
+      @topopt.refine(
+        p,
+        frame.density,
+        cut.threshold,
+        source_iteration=frame.iteration,
+      ) {
+      Err(e) => {
+        fail(e)
+        return
+      }
+      Ok(v) => v
+    }
+    if action == "refine" {
+      println(@json.to_json(path).stringify())
+      return
+    }
+    let mask = path.initial.copy()
+    for cell in path.removed {
+      mask[cell] = false
+    }
+    for step in path.swaps {
+      mask[step.out_cell] = false
+      mask[step.in_cell] = true
+    }
+    mask
+  } else if action == "solid-svg" {
     cut.solid
   } else {
     let reinforcement = match
@@ -68,7 +105,9 @@ fn main {
   let batch = action == "study" ||
     action == "solid-svg" ||
     action == "reinforce" ||
-    action == "reinforced-svg"
+    action == "reinforced-svg" ||
+    action == "refine" ||
+    action == "refined-svg"
   let mode = if args.length() > 1 { args[args.length() - 1] } else { "--help" }
   let reference = mode == "reference30" || mode == "reference60"
   if batch && reference {
@@ -83,6 +122,12 @@ fn main {
     "--help" | "-h" => {
       println(
         "forma [reference30|reference60|mbb|cantilever|bridge|<Problem JSON>]  -> frame JSONL",
+      )
+      println(
+        "forma refine <strict preset|Problem JSON> -> budget repair and exchange report",
+      )
+      println(
+        "forma refined-svg <strict preset|Problem JSON> -> budget-feasible refined geometry",
       )
       println("forma study <strict preset|Problem JSON> -> binary audit JSON")
       println(
