@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="study.css" />
     <link rel="stylesheet" href="reinforce.css" />
     <link rel="stylesheet" href="trial.css" />
+    <link rel="stylesheet" href="refine.css" />
   </head>
   <body>
     <header>
@@ -334,8 +335,12 @@
           </div>
         </div>
         <div class="row lab-export">
-          <button id="runBoost" class="dark" data-i="layers">逐格加固<span id="boostQuota"></span></button>
-          <p>仅对预算内的合格实体使用剩余材料。</p>
+          <div class="solid-actions">
+            <button id="runBoost" class="dark" data-i="layers">逐格加固<span id="boostQuota"></span></button>
+            <button id="runRefine" class="outline" data-i="move">
+              <span id="refineAction">等量优化</span>
+            </button>
+          </div>
           <div>
             <button id="cutJSON" data-i="download" class="outline">检验报告 JSON</button>
             <button id="cutSVG" data-i="download" class="dark">实体 SVG</button>
@@ -419,6 +424,69 @@
           <div>
             <button id="boostJSON" class="outline" data-i="download">加固报告 JSON</button>
             <button id="boostSVG" class="dark" data-i="download">加固 SVG</button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="refine" aria-labelledby="refineTitle">
+      <div class="lab-head row">
+        <div>
+          <h1 id="refineTitle" data-i="move">等量优化</h1>
+          <span id="refineSource"></span>
+        </div>
+        <button id="closeRefine" class="outline" data-i="undo">返回检验</button>
+      </div>
+      <div id="refineWait" role="status"></div>
+      <div id="refineBody" hidden>
+        <div class="trial-grid">
+          <div class="lab-visual">
+            <div class="lab-drawing">
+              <div class="row lab-views">
+                <div id="refineViews" class="segment">
+                  <button data-id="0">材料变动</button>
+                  <button data-id="1">最终实体</button>
+                  <button data-id="2">等效应力</button>
+                  <button data-id="3">最终变形</button>
+                </div>
+                <span class="lab-pin" id="refineBadge"></span>
+              </div>
+              <canvas id="refineCanvas" aria-label="材料删减、等量交换和最终场"></canvas>
+              <div class="row lab-foot"><span id="refineLegend"></span><span id="refineCount"></span></div>
+            </div>
+            <div>
+              <div class="row">
+                <h2>等量交换轨迹</h2>
+                <span id="swapLabel"></span>
+              </div>
+              <div id="swapTrack" class="row" role="group" aria-label="逐步查看等量交换"></div>
+            </div>
+          </div>
+          <section class="trial-out">
+            <div>
+              <div class="row">
+                <h2>等量优化结果</h2>
+                <span id="refineUsed"></span>
+              </div>
+              <div id="refineDrop"></div>
+              <p>与交换前的合格实体相比，最不利柔顺度降幅</p>
+            </div>
+            <div class="trial-board">
+              <div class="row"><span id="refineFrom"></span><b id="refineOriginal"></b></div>
+              <div class="row"><span id="refineTo"></span><b id="refineFeasible"></b></div>
+              <div class="row"><span>最终柔顺度</span><b id="refineFinal"></b></div>
+            </div>
+            <div class="trial-reveal">
+              <b id="refineFocus"></b>
+              <p id="refineNote"></p>
+              <div class="row"><span>最终平衡残差</span><strong id="refineR"></strong></div>
+            </div>
+          </section>
+        </div>
+        <div class="row lab-export">
+          <p>删减阶段先满足预算。交换阶段固定材料用量，每步重解，只接受最不利柔顺度下降的方案。</p>
+          <div>
+            <button id="refineJSON" class="outline" data-i="download">优化报告 JSON</button>
+            <button id="refineSVG" class="dark" data-i="download">最终 SVG</button>
           </div>
         </div>
       </div>
@@ -553,6 +621,10 @@
         从首页进入挑战可单独计算双工况示例。点击蓝色候选格，或用左右键调整选择后按回车。每次选择只加一格，独立重解后比较效果。坐标从左上角
         (0, 0) 起算。换一步会沿算法的路径更换起点。
       </p>
+      <h3>08　预算修复与等量优化</h3>
+      <p>
+        在「实体检验」中选择仍可求解的超预算实体，点「修复预算」。没有合格阈值时，系统优先显示用料最少的可解候选。对预算内的实体可直接点「等量优化」。两个入口都只导出最终通过复核的结果。
+      </p>
       <p class="note">
         二维线弹性平面应力模型，使用归一化单位。单元边长、厚度与实体弹性模量均为 1，泊松比为
         0.3。仅用于算法研究和概念设计，不用于安全认证。
@@ -564,5 +636,6 @@
     <script src="study.js"></script>
     <script src="reinforce.js"></script>
     <script src="trial.js"></script>
+    <script src="refine.js"></script>
   </body>
 </html>

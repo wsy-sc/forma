@@ -86,7 +86,16 @@ function dualLoadExample() {
         $('studyWait').hidden = true;
         $('studyBody').hidden = false;
         initChart();
-        select(r.recommended < 0 ? r.cuts.findIndex((c) => c.threshold === 0.5) : r.recommended);
+        let choice = r.recommended;
+        if (choice < 0) {
+          // Offer repair from the smallest solvable cut. It remains marked
+          // over budget, excluded from recommendations and SVG export.
+          for (let i = 0; i < r.cuts.length; i++) {
+            const c = r.cuts[i];
+            if (c.result && (choice < 0 || c.cells < r.cuts[choice].cells)) choice = i;
+          }
+        }
+        select(choice < 0 ? r.cuts.findIndex((c) => c.threshold === 0.5) : choice);
       } catch (e) {
         loading('无法读取实体检验结果。' + e.message);
       }
@@ -140,7 +149,8 @@ function dualLoadExample() {
     if (c.error.includes('inactive')) return '载荷所在节点已被切除，力无法传递到实体。';
     if (c.error.includes('unanchored')) return '存在缺少独立支撑的实体分区，可能发生刚体运动。';
     if (c.error) return '未通过力学检验。' + c.error;
-    if (delta > 0) return `超过预算 ${delta} 格。当前形状可以求解，但不参与推荐。`;
+    if (delta > 128) return `超过预算 ${delta} 格。修复上限为 128 格，请提高阈值。`;
+    if (delta > 0) return `超过预算 ${delta} 格。可尝试逐格删减，每次都要通过力学检验。`;
     if (cursor === report.recommended) return '在通过预算与平衡检查的候选中，当前方案的加权柔顺度最低。';
     return '当前方案的各个工况均达到平衡，且没有超过材料预算。';
   }
@@ -172,6 +182,16 @@ function dualLoadExample() {
     put('cutCount', `${c.cells} / ${p.nx * p.ny} 格`);
     const room = Math.min(32, Math.max(0, allowed - c.cells));
     $('runBoost').disabled = !s || !room || !c.within_budget;
+    $('runRefine').disabled = !s || delta > 128;
+    $('runRefine').classList.toggle('preferred', !room && !!s);
+    put('refineAction', delta > 0 && s ? '修复预算' : '等量优化');
+    $('runRefine').title = !s
+      ? '需先选择可求解的实体'
+      : delta > 128
+        ? '一次最多删减 128 格'
+        : delta > 0
+          ? '先移除超额材料，再等量交换单元'
+          : '用相同格数进一步降低最不利柔顺度';
     $('boostQuota').textContent = s && room && c.within_budget ? ' · ≤ ' + room + ' 格' : '';
     $('runBoost').title =
       !s || !c.within_budget
@@ -205,6 +225,9 @@ function dualLoadExample() {
   $('cutCase').onchange = (e) => {
     currentCase = Number(e.target.value);
     draw();
+  };
+  $('runRefine').onclick = () => {
+    if (report && !$('runRefine').disabled) openRefinement(report, cursor, source);
   };
   $('runBoost').onclick = () => {
     if (report && !$('runBoost').disabled) openReinforcement(report, cursor, source);
@@ -294,12 +317,14 @@ function drawSolidModel(canvas, source, c, mode, currentCase, legend, overlay) {
     u = null;
   if (mode === 1) {
     peak = Math.max(...s.stress);
-    legend.innerHTML = `σ　0 <i></i> ${peak.toPrecision(3)}`;
+    const label = loads.length > 1 ? '各工况最大 σ' : 'σ';
+    legend.innerHTML = `${label}　0 <i></i> ${peak.toPrecision(3)}`;
   } else if (mode === 2) {
     u = currentCase === 2 ? s.mixed_displacement : s.displacements[currentCase];
     for (let i = 0; i < u.length; i += 2) peak = Math.max(peak, Math.hypot(u[i], u[i + 1]));
     multiplier = (ny * 0.13) / (peak || 1);
-    legend.textContent = `原形叠加　·　位移 × ${multiplier.toPrecision(3)}　·　峰值 ${peak.toPrecision(3)}`;
+    const label = currentCase === 2 && loads.length > 1 ? '最不利组合' : '原形叠加';
+    legend.textContent = `${label}　·　位移 × ${multiplier.toPrecision(3)}　·　峰值 ${peak.toPrecision(3)}`;
   } else
     legend.textContent = c.contacts.length
       ? `橙圈 · 角点接触 × ${c.contacts.length}`
