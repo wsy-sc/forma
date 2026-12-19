@@ -1,10 +1,28 @@
-# Forma · 纯 MoonBit 二维结构拓扑优化
+# Forma 0.2.0 · 纯 MoonBit 二维结构拓扑优化
 
 **把同一份材料放到哪里，结构才更难变形？** 设定支撑和载荷，画出必须留空或保留的区域，让 Forma 在材料上限内降低柔顺度。每一帧都包含对应的平衡解、材料用量、收敛指标和数值残差。
 
-[直接打开离线版](Forma.html) · [双工况项目](examples/two-loads.json) · [架构](docs/ARCHITECTURE.md) · [验算记录](docs/VALIDATION.md) · [开发者接口](pkg.generated.mbti)
+[直接打开离线版](Forma.html) · [双工况项目](examples/two-loads.json) · [架构](docs/ARCHITECTURE.md) · [0.2 验算记录](docs/STUDY.md) · [开发者接口](pkg.generated.mbti)
 
 ![90×30 悬臂梁的实际运行结果](docs/workbench.png)
+
+## 先试一次会失败的切割
+
+打开 [Forma.html](Forma.html)，点左侧「双工况示例」，等 175 帧求解完成，点顶部「实体检验」。在完全相同的载荷与支撑下，观察三个选择。
+
+| 选择 | 材料 | 结论 |
+| --- | ---: | --- |
+| 阈值 0.50 | 486 格 | 可以求解，超出预算 6 格 |
+| 查看失效 | 480 格 | 恰好用完预算，但两处只靠角点连接，不予通过 |
+| 查看推荐 | 463 格 | 阈值 0.65，材料占比 38.58%，加权柔顺度 117.803 |
+
+![只用角点相接的两个区域在图中有明确标记](docs/point-contacts.png)
+
+在推荐方案中点击「最不利组合」。两个独立工况的平均柔顺度为 117.803。约束 a² + b² = 1 时，0.9337 A + 0.3580 B 对应柔顺度 213.483。显示倍率只影响变形图。报告包含各工况位移、组合位移和残差，可用 SciPy 独立复算。
+
+![受检实体的载荷组合与位移](docs/load-envelope.png)
+
+「实体 SVG」原样描出已通过检验的整格集合。以前的插值轮廓草图仍在主工作台的导出菜单中。两者几何不同，检验结论只对应前者的离散模型。[已验算的实体 SVG](examples/two-loads.solid.svg) · [全阈值报告](examples/two-loads.study.json) · [实验与边界说明](docs/STUDY.md)
 
 ## 一分钟演示
 
@@ -24,7 +42,8 @@
 | [fem](fem/README.mbt.md) | Q4 平面应力、2×2 高斯积分、短边重排、带状 LDLᵀ 分解、复用分解求多载荷解、独立单元内力恢复 |
 | [design](design/domain.mbt) | 固定材料与禁区、归一化密度滤波、转置梯度、体积可达范围和带移动限幅的 OC 更新 |
 | [根包](engine.mbt) | 复制输入、连通性检查、加权柔顺度、平衡检查、接受更新、生成一致的快照 |
-| [contour](contour/svg.mbt) | Marching Squares 提取带孔的 SVG 轮廓，处理边界、等值点和鞍点 |
+| [实体检验](study.mbt) 与 [组合载荷](envelope.mbt) | 删除空单元和无效自由度、分区约束检查、阈值筛选、最不利载荷谱分析和合成解复验 |
+| [contour](contour/svg.mbt) | Marching Squares 提取插值草图，[整格边界](contour/solid.mbt)按正交闭环输出实体 SVG |
 | [cmd/worker](cmd/worker/api.mbt) 与 [web](web/index.html) | MoonBit 导出数值接口，浏览器负责编辑、调度、绘图和文件读写 |
 | [cmd/forma](cmd/forma/main.mbt) | Native 命令行，支持预设或 Problem JSON，逐帧输出 JSONL |
 | [scripts/serve.py](scripts/serve.py) | 可选的本地 HTTP 适配器，负责静态资源和 Native 进程管理 |
@@ -34,7 +53,7 @@
 
 ## 开发与复现
 
-在 Linux 或 WSL 项目根目录运行。发布构建需要 MoonBit、标准库、C 工具链与 Python 3。基础回归需要支持 Wasm-GC 的 Node.js，完整独立复算还需要 NumPy 和 SciPy。实测版本见[验证记录](docs/VALIDATION.md)。
+在 Linux 或 WSL 项目根目录运行。发布构建需要 MoonBit、标准库、C 工具链与 Python 3。基础回归需要支持 Wasm-GC 的 Node.js，完整独立复算还需要 NumPy 和 SciPy。实测版本见[验证记录](docs/STUDY.md)。
 
 ~~~bash
 bash scripts/build.sh
@@ -61,6 +80,19 @@ python3 -B tests/snapshot.py examples/two-loads.snapshot.json
 
 `mbb`、`bridge`、`cantilever` 使用 60×20、40% 和半径 1.5。`reference30` 与 `reference60` 仅用于复现 DTU 相对二分容差。网页和生产预设使用严格材料上限。CLI 接受单个 JSON 参数，受操作系统单参数长度限制。开发服务接受至多 120 KiB 的输入。请求和响应格式详见[测试说明](tests/README.md)。
 
+## 一次复现实体验算
+
+~~~bash
+bin=_build/native/release/build/cmd/forma/forma.exe
+"$bin" study "$(cat examples/two-loads.json)" > _build/cuts.json
+"$bin" solid-svg "$(cat examples/two-loads.json)" > _build/chosen.svg
+python3 -B tests/cuts.py _build/cuts.json --svg _build/chosen.svg --mutate
+~~~
+
+`study` 从输入重新优化，并在收敛后输出完整报告。`solid-svg` 在无合格候选时以非零状态退出。单独检验网页导出的 JSON 和对应 SVG 也可以使用最后一条命令。默认检查用户选择的下标，命令行报告默认核对推荐项。
+
+已配好 Playwright Core、Chromium 和科学计算环境时，`bash scripts/check.sh --e2e` 可从构建一直运行到浏览器下载物的独立验算。`python3 scripts/package_check.py` 只在本地生成核心压缩包，逐项核对文件和依赖，并在解包副本中运行测试和重新生成接口。
+
 ## 使用 MoonBit 库
 
 把本地模块作为依赖后，在消费方的 `moon.pkg` 导入 `"wsy-sc/forma"`。下例创建半 MBB 梁并计算一帧。完整迭代时应在 `frame.converged` 为真后退出，显式处理 `Err`，并设步数上限。
@@ -80,5 +112,7 @@ println(frame.compliance)
 - 采用等尺寸方形单元、单位厚度、归一化材料常数与载荷。柔顺度是外力对位移的功，数值越低代表该载荷下越刚。比较不同模型时应同时核对网格尺度、力、约束与权重。
 - 收敛表示当前 OC 提议的最大变量变化不超过 0.01。网页和 CLI 最多迭代 300 次。收敛不保证全局最优。平衡残差只检查离散方程求解精度。
 - 应力为单元中心量，集中力与固定边附近可能存在奇异性。模型未覆盖屈曲、接触、塑性或疲劳。平滑预览和 SVG 轮廓不可替代重新网格化与工程验证。本项目用于概念设计、教学和算法研究。
+
+库名 `wsy-sc/forma`，使用 [Apache-2.0](LICENSE)。核心包的用户说明在 [CORE.md](CORE.md)。[THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES) 随源码、浏览器引擎与离线文件分发。
 
 数值基准出处与采样约定见 [tests/README.md](tests/README.md)。随附 MoonBit 标准库的[许可](third_party/moonbit-core/LICENSE)和[声明](third_party/moonbit-core/NOTICE)。

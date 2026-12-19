@@ -45,3 +45,10 @@ The browser and the headless CLI use the **same** deterministic MoonBit engine. 
 Native `Frame` 含完整设计、梯度、单元功、支反力和场数据。`displacement` 和 `reaction` 属于工况 A，其余工况位移按输入顺序存入 `other_displacements`。浏览器的 `cases` 对应 Native 的 `case_compliance`。浏览器只保留重绘、回放与独立平衡验算所需的字段。所有数组按行排列，节点和单元从左上角零起算。
 
 每帧只复用同一密度下的分解。令 n 为自由度数、b 为带宽、m 为工况数，分解复杂度为 O(nb²)，回代合计为 O(mnb)，带状矩阵空间为 O(nb)。浏览器最大 90×30 双工况，单帧场数据约 130 KiB，历史上限 300 帧。更大的模型通过库或 Native 运行，需考虑内存和输出大小。
+
+## 0.2.0 · 从设计帧到实体的单向数据流
+
+1. `web/study.js` 暂停时间轴，冻结模型和选中帧，在独立 Worker 中调用 `@forma.study`。工作台核对返回的迭代号、密度和源目标。关闭窗口会终止工作线程，过期结果不能写回设计。
+2. `study.mbt` 只信任经过校验的物理密度与问题定义。源模型沿用 SIMP，各阈值改用 `@fem.factor_solid`。按共边划分实体，校验点接触、刚体模态约束和载荷节点，删去空单元和孤立方程。失败的样本保留几何与错误原因，无数值结果。超预算样本可查看解，不能成为推荐项。
+3. `envelope.mbt` 在 1 至 8 维的工况系数空间求最大柔顺度。对每个可解实体，由 `@fem.audit_solid` 检验组合位移的平衡与外功。组合工况服务于评估，优化更新和候选排序继续使用输入工况的加权柔顺度。
+4. `@contour.solid_svg` 沿保留单元边界提取正交多边形。浏览器只从已通过检验的位图导出，CLI 的 `solid-svg` 从问题输入重新优化并输出推荐几何。`tests/cuts.py` 从导出的报告和几何重建载荷、稀疏系统与逐格填充。完整复现过程见[实验记录](STUDY.md)。
