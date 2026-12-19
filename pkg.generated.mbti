@@ -11,6 +11,8 @@ pub fn check_equilibrium(@fem.Solution) -> Result[Unit, String]
 
 pub fn envelope(Array[Load], Array[FixedArray[Double]]) -> Result[Envelope, String]
 
+pub fn load_space(Problem, FixedArray[Bool]) -> Result[LoadSpace, String]
+
 pub fn preset(Int32, Int32, Int32, Double, Double) -> Result[Problem, String]
 
 pub fn refine(Problem, FixedArray[Double], Double, source_iteration? : Int32, limit? : Int32) -> Result[Refinement, String]
@@ -109,6 +111,20 @@ pub(all) struct Load {
   weight : Double
 }
 
+type LoadSpace
+pub fn LoadSpace::probe(Self, FixedArray[Double]) -> Result[Probe, String]
+pub fn LoadSpace::stress_map(Self) -> Result[StressMap, String]
+
+#derive(@json.ToJson)
+pub struct Probe {
+  coefficients : FixedArray[Double]
+  compliance : Double
+  energy : Double
+  stress : FixedArray[Double]
+  displacement : FixedArray[Double]
+  residual : Double
+}
+
 #derive(@json.FromJson, @json.ToJson)
 pub(all) struct Problem {
   nx : Int32
@@ -152,6 +168,23 @@ pub struct Reinforcement {
 
 type Session
 pub fn Session::step(Self) -> Result[Frame, String]
+
+#derive(@json.ToJson)
+pub struct StressMap {
+  problem : Problem
+  solid : FixedArray[Bool]
+  base : CutSolution
+  work : FixedArray[Double]
+  tensors : Array[FixedArray[Double]]
+  max_stress : FixedArray[Double]
+  directions : FixedArray[Double]
+  eigen_residual : Double
+  critical_cell : Int32
+  critical_peak : Double
+  critical_residual : Double
+  critical_compliance : Double
+  critical_displacement : FixedArray[Double]
+}
 
 #derive(@json.ToJson)
 pub struct Study {
