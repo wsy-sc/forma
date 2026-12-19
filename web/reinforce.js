@@ -35,6 +35,17 @@ const openReinforcement = (() => {
     put('boostWait', message);
     $('boostBody').hidden = true;
   }
+  function showResult(r, original, parent) {
+    source = original;
+    report = r;
+    initialCount = r.initial.filter(Boolean).length;
+    $('boostWait').hidden = true;
+    $('boostBody').hidden = false;
+    $('closeBoost').innerHTML = icon('undo') + parent;
+    $('boostTry').disabled = !r.steps.length;
+    summary();
+    select(0, report.steps.length);
+  }
   function open(study, choice, original) {
     dispose();
     source = original;
@@ -51,6 +62,7 @@ const openReinforcement = (() => {
         ' × ' +
         ny,
     );
+    $('closeBoost').innerHTML = icon('undo') + '返回检验';
     status('正在逐格比较候选位置，并重新求解选中的结构…');
     modal.showModal();
     const worker = (job = new Worker(workerURL));
@@ -75,12 +87,7 @@ const openReinforcement = (() => {
           Math.abs(r.start.envelope.compliance / cut.result.envelope.compliance - 1) > 1e-8
         )
           throw Error('加固起点与当前实体不一致');
-        report = r;
-        initialCount = cut.cells;
-        $('boostWait').hidden = true;
-        $('boostBody').hidden = false;
-        summary();
-        select(0, report.steps.length);
+        showResult(r, original, '返回检验');
       } catch (e) {
         status('无法读取加固结果。' + e.message);
       }
@@ -239,16 +246,6 @@ const openReinforcement = (() => {
       n = steps.length;
     hit = null;
     put('boostCount', initialCount + path.length + ' 格');
-    put(
-      'boostBadge',
-      mode === 1
-        ? '第 ' + (index + 1) + ' 步 · 选前'
-        : mode === 2
-          ? '等量对照'
-          : mode === 3
-            ? '最不利组合'
-            : '逐步重解',
-    );
     drawSolidModel(
       canvas,
       source,
@@ -376,6 +373,26 @@ const openReinforcement = (() => {
       );
     };
     w.postMessage({ type: 'solid', nx: source.nx, ny: source.ny, density: finalMask() });
+  };
+  $('boostTry').onclick = () => {
+    halt();
+    if (report?.steps.length) startTrial(source, report, index >= report.steps.length ? 0 : index);
+  };
+  open.fromTrial = (r, original) => {
+    dispose();
+    put(
+      'boostSource',
+      '第 ' +
+        r.source_iteration +
+        ' 帧　·　ρ ≥ ' +
+        Number(r.threshold.toPrecision(6)) +
+        '　·　' +
+        original.nx +
+        ' × ' +
+        original.ny,
+    );
+    modal.showModal();
+    showResult(r, original, '返回工作台');
   };
   new ResizeObserver(draw).observe(canvas);
   return open;

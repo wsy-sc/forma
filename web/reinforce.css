@@ -238,9 +238,6 @@
   #boostViews button {
     padding: 0 8px;
   }
-  #boostBadge {
-    display: none;
-  }
 }
 @media (max-width: 820px) {
   #study .lab-export {

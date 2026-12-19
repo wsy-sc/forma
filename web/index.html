@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="study.css" />
     <link rel="stylesheet" href="reinforce.css" />
+    <link rel="stylesheet" href="trial.css" />
   </head>
   <body>
     <header>
@@ -24,6 +25,9 @@
       <span class="backend" title="模型只在本机计算"
         ><span class="dot"></span><span id="backend">加载引擎</span></span
       >
+      <button id="launchTrial" class="try-it" title="只加一格材料，你会把它放在哪里？" data-i="pointer">
+        单格挑战
+      </button>
       <button id="openStudy" data-i="solid" disabled title="按当前帧切割实体并重新求解">实体检验</button>
       <button
         id="verify"
@@ -67,6 +71,7 @@
           <section>
             <div class="row">
               <h2>边界条件</h2>
+              <button class="text" id="mobileTrial">单格挑战 ↗</button>
               <button class="text" id="twoLoads" title="载入带孔、双载荷的 60 × 20 悬臂梁">
                 双工况示例 ↗
               </button>
@@ -358,7 +363,7 @@
                   <button data-id="2">密度优先</button>
                   <button data-id="3">最终变形</button>
                 </div>
-                <span id="boostBadge" class="lab-pin"></span>
+                <button id="boostTry" data-i="pointer" title="亲自选择下一格并验算">试一格</button>
               </div>
               <canvas id="boostCanvas" aria-label="加固位置与预测收益"></canvas>
               <div class="row lab-foot"><span id="boostLegend"></span><span id="boostCount"></span></div>
@@ -414,6 +419,72 @@
           <div>
             <button id="boostJSON" class="outline" data-i="download">加固报告 JSON</button>
             <button id="boostSVG" class="dark" data-i="download">加固 SVG</button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="trial" aria-labelledby="trialTitle">
+      <div class="lab-head row">
+        <div>
+          <h1 id="trialTitle" data-i="pointer">单格挑战</h1>
+          <span id="trialSource"></span>
+        </div>
+        <button id="closeTrial" class="icon" data-i="close" aria-label="关闭单格挑战"></button>
+      </div>
+      <div id="trialWait" role="status">
+        <div class="trial-building" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <b id="trialWaitTitle"></b>
+        <p id="trialProgress"></p>
+      </div>
+      <div id="trialBody" hidden>
+        <div class="trial-grid">
+          <div class="lab-visual">
+            <div class="lab-drawing">
+              <div class="row trial-over">
+                <span id="trialPhase"></span>
+                <span id="trialSize"></span>
+              </div>
+              <canvas
+                id="trialCanvas"
+                tabindex="0"
+                aria-label="可加固位置。左右键选择候选格，按回车求解"
+              ></canvas>
+              <div class="row lab-foot">
+                <span id="trialLegend"></span>
+                <span id="trialCoords"></span>
+              </div>
+            </div>
+            <div class="row trial-controls">
+              <div class="row">
+                <button id="trialPrev" class="outline" data-i="back" aria-label="上个候选格"></button>
+                <select id="trialChoices" aria-label="选择候选格坐标"></select>
+                <button id="trialNext" class="outline" data-i="next" aria-label="下个候选格"></button>
+              </div>
+              <button id="trialEval" class="dark" data-i="verified">验算这一格</button>
+            </div>
+          </div>
+          <section class="trial-out">
+            <div>
+              <h2>只加一格，你会放在哪？</h2>
+              <p>让最不利载荷下的柔顺度尽量低。点选蓝色方格，试试你的判断。</p>
+            </div>
+            <div class="trial-board">
+              <div class="row"><span>加固前</span><b id="trialBefore"></b></div>
+              <div class="row"><span>你的选择</span><b id="trialAfter"></b></div>
+              <div class="row"><span>算法选择</span><b id="trialBest"></b></div>
+            </div>
+            <div class="trial-reveal" aria-live="polite">
+              <b id="trialVerdict"></b>
+              <p id="trialNote"></p>
+              <div class="row" id="trialProof" hidden><span>重解残差</span><strong id="trialR"></strong></div>
+            </div>
+          </section>
+        </div>
+        <div class="row lab-export">
+          <p id="trialInfo"></p>
+          <div>
+            <button id="trialAgain" class="outline" data-i="reset">换一步</button>
+            <button id="trialPath" class="dark" data-i="layers">查看完整加固路径</button>
           </div>
         </div>
       </div>
@@ -477,6 +548,11 @@
         在「实体检验」里选择还有预算的合格方案，点击「逐格加固」。每步比较所有共边合法空格，选择最能降低最不利柔顺度的一个，再重新求解。切到「收益热图」检查其他位置。每次最多加
         32 格，局部选择不保证全局最优。
       </p>
+      <h3>07　单格挑战</h3>
+      <p>
+        从首页进入挑战可单独计算双工况示例。点击蓝色候选格，或用左右键调整选择后按回车。每次选择只加一格，独立重解后比较效果。坐标从左上角
+        (0, 0) 起算。换一步会沿算法的路径更换起点。
+      </p>
       <p class="note">
         二维线弹性平面应力模型，使用归一化单位。单元边长、厚度与实体弹性模量均为 1，泊松比为
         0.3。仅用于算法研究和概念设计，不用于安全认证。
@@ -487,5 +563,6 @@
     <script src="app.js"></script>
     <script src="study.js"></script>
     <script src="reinforce.js"></script>
+    <script src="trial.js"></script>
   </body>
 </html>

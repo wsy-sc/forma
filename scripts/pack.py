@@ -14,9 +14,9 @@ assets = {"source": read("worker.js"), "assets": {
 }}
 data = json.dumps(assets, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
 doc = read("index.html")
-for name in ("style.css", "study.css", "reinforce.css"):
+for name in ("style.css", "study.css", "reinforce.css", "trial.css"):
     doc = doc.replace(f'<link rel="stylesheet" href="{name}" />', '<style>\n'+read(name)+'</style>')
-for name in ("render.js", "app.js", "study.js", "reinforce.js"):
+for name in ("render.js", "app.js", "study.js", "reinforce.js", "trial.js"):
     js = read(name)
     assert "</script" not in js.lower()
     doc = doc.replace(f'<script src="{name}"></script>', f'<script>\n{js}\n</script>')

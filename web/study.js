@@ -1,4 +1,15 @@
 'use strict';
+function dualLoadExample() {
+  const model = initial(1, 60);
+  model.radius = 1.5;
+  model.loads = [
+    { px: 57, py: 15, dir: 0, mag: 1 },
+    { px: 30, py: 0, dir: 0, mag: 1 },
+  ];
+  for (let y = 9; y <= 11; y++) for (let x = 29; x <= 31; x++) model.mask[y * 60 + x] = 1;
+  return model;
+}
+
 // The modal owns its workers and its own immutable copy of the inspected
 // problem. Neither a failed solve nor an export advances the live timeline.
 (() => {
@@ -21,13 +32,7 @@
     view = 0;
     active = 0;
     edit(() => {
-      model = initial(1, 60);
-      model.radius = 1.5;
-      model.loads = [
-        { px: 57, py: 15, dir: 0, mag: 1 },
-        { px: 30, py: 0, dir: 0, mag: 1 },
-      ];
-      for (let y = 9; y <= 11; y++) for (let x = 29; x <= 31; x++) model.mask[y * 60 + x] = 1;
+      model = dualLoadExample();
     });
     paint();
   };
