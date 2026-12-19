@@ -13,11 +13,34 @@ pub fn preset(Int32, Int32, Int32, Double, Double) -> Result[Problem, String]
 
 pub fn start(Problem, reference? : Bool) -> Result[Session, String]
 
+pub fn study(Problem, FixedArray[Double], source_iteration? : Int32, thresholds? : Array[Double]) -> Result[Study, String]
+
 pub fn valid_mesh(Int32, Int32) -> Bool
 
 // Errors
 
 // Types and methods
+#derive(@json.ToJson)
+pub struct Cut {
+  threshold : Double
+  solid : FixedArray[Bool]
+  cells : Int32
+  contacts : Array[Int32]
+  within_budget : Bool
+  error : String
+  result : CutSolution?
+}
+
+#derive(@json.ToJson)
+pub struct CutSolution {
+  compliance : Double
+  energy : Double
+  residual : Double
+  cases : Array[Double]
+  displacements : Array[FixedArray[Double]]
+  stress : FixedArray[Double]
+}
+
 #derive(@json.ToJson)
 pub struct Frame {
   nx : Int32
@@ -61,6 +84,17 @@ pub(all) struct Problem {
 
 type Session
 pub fn Session::step(Self) -> Result[Frame, String]
+
+#derive(@json.ToJson)
+pub struct Study {
+  problem : Problem
+  density : FixedArray[Double]
+  source_iteration : Int32
+  source_volume : Double
+  source_compliance : Double
+  cuts : Array[Cut]
+  recommended : Int32
+}
 
 // Type aliases
 

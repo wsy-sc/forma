@@ -1,5 +1,6 @@
 import {
   "wsy-sc/forma" @topopt,
+  "wsy-sc/forma/contour",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
 }

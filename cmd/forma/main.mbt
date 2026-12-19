@@ -7,8 +7,14 @@ fn fail(message : String) -> Unit {
 ///|
 fn main {
   let args = @env.args()
+  let action = if args.length() >= 3 { args[args.length() - 2] } else { "" }
+  let batch = action == "study" || action == "solid-svg"
   let mode = if args.length() > 1 { args[args.length() - 1] } else { "--help" }
   let reference = mode == "reference30" || mode == "reference60"
+  if batch && reference {
+    fail("studies require a strict preset or problem")
+    return
+  }
   let input = match mode {
     "reference30" => @topopt.preset(0, 30, 10, 0.4, 1.5)
     "reference60" | "mbb" => @topopt.preset(0, 60, 20, 0.4, 1.5)
@@ -17,6 +23,10 @@ fn main {
     "--help" | "-h" => {
       println(
         "forma [reference30|reference60|mbb|cantilever|bridge|<Problem JSON>]  -> frame JSONL",
+      )
+      println("forma study <strict preset|Problem JSON> -> binary audit JSON")
+      println(
+        "forma solid-svg <strict preset|Problem JSON> -> recommended cell geometry",
       )
       return
     }
@@ -53,6 +63,35 @@ fn main {
         return
       }
       Ok(frame) => {
+        if batch {
+          if !frame.converged {
+            continue
+          }
+          let report = match
+            @topopt.study(p, frame.density, source_iteration=frame.iteration) {
+            Err(e) => {
+              fail(e)
+              return
+            }
+            Ok(r) => r
+          }
+          if action == "study" {
+            println(@json.to_json(report).stringify())
+          } else if report.recommended < 0 {
+            fail("no verified cut within budget")
+          } else {
+            match
+              @contour.solid_svg(
+                p.nx,
+                p.ny,
+                report.cuts[report.recommended].solid,
+              ) {
+              Err(e) => fail(e)
+              Ok(svg) => println(svg)
+            }
+          }
+          return
+        }
         println(@json.to_json(frame).stringify())
         if frame.converged {
           return
