@@ -2,6 +2,8 @@
 package "wsy-sc/forma/contour"
 
 // Values
+pub fn solid_svg(Int32, Int32, FixedArray[Bool]) -> Result[String, String]
+
 pub fn svg(Int32, Int32, FixedArray[Double], Double) -> Result[String, String]
 
 // Errors
