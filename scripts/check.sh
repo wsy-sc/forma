@@ -32,6 +32,7 @@ if [[ "${1:-}" == "--full" || "${1:-}" == "--e2e" ]]; then
   "${PYTHON:-python3}" -B tests/audit.py "${traces[@]}"
   "${PYTHON:-python3}" -B tests/snapshot.py examples/two-loads.snapshot.json
   "${PYTHON:-python3}" -B tests/cuts.py _build/check/study.json --svg _build/check/study.svg --mutate
+  "${PYTHON:-python3}" -B tests/cuts.py examples/two-loads.study.json --svg examples/two-loads.solid.svg
 fi
 if [[ "${1:-}" == "--e2e" ]]; then
   "${PYTHON:-python3}" -B scripts/browser_check.py

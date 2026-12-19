@@ -172,3 +172,31 @@ The stream is application/x-ndjson. A solver rejection before the first frame
 returns HTTP 422. Once streaming starts, clients should check for a terminal
 error object and require a final frame with converged set to true.
 The service is intended for local development. It has no user authentication.
+
+## Solid geometry and load combinations
+
+Run `bash scripts/check.sh --full` with `PYTHON` set to the Python environment
+containing NumPy and SciPy. [study.mjs](study.mjs) starts Native, Wasm-GC
+and JS from the same problem independently and compares the resulting
+cell masks, contacts, responses, load coefficients and SVG. [cuts.py](cuts.py)
+reconstructs the full expected threshold list from density groups, labels
+edge-connected components, solves a separate sparse system, checks the
+eigenvalue against a symmetric eigensolver, and scans SVG fill row by row.
+The original source uses SIMP. All binary solutions use zero void stiffness.
+
+~~~sh
+python3 -B tests/cuts.py examples/two-loads.study.json --svg examples/two-loads.solid.svg --mutate
+~~~
+
+The optional `--index` is zero-based and defaults to the selected browser
+candidate or the CLI recommendation. For a custom study pass the exact
+expected sequence, e.g. `--thresholds 0.5 0.65 0.7`. A partial default sweep
+will otherwise fail verification. Verification checks the supplied physical
+state. Replay the optimizer separately to establish the trajectory.
+
+For `bash scripts/check.sh --e2e` set `FORMA_BROWSER` to the local Chromium
+executable and `FORMA_PLAYWRIGHT` to a playwright-core installation. The
+browser test exercises the offline workbench and loopback site, verifies
+their downloaded reports and SVGs and compares their bytes. Artifacts
+are in `_build/check/browser` and `_build/check/served`. The full numerical
+record and limitations are in [STUDY.md](../docs/STUDY.md).
