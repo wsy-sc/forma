@@ -1,8 +1,10 @@
-# Forma 0.4.0 · 纯 MoonBit 二维结构拓扑优化
+# Forma 0.4.1 · 纯 MoonBit 二维结构拓扑优化
 
 **让一根梁变形最大的载荷，也会产生最大的局部应力吗？** 在同一个受检实体上转动载荷罗盘，就能找到这两个方向。也可以从支撑和受力点开始设计，挖孔、锁定材料、跑拓扑优化，最后导出通过平衡检验的整格几何。
 
 [在线工作台](https://wsy-sc.github.io/forma/) · [离线单文件](Forma.html) · [Mooncakes](https://mooncakes.io/docs/wsy-sc/forma) · [核心库用法](CORE.md) · [架构](docs/ARCHITECTURE.md) · [验收记录](docs/checks-v0.4.log)
+
+0.4.1 补齐了核心包的在线使用说明和解包后的文档检查。数值实现、离线工作台与 0.4.0 相同。
 
 ## 转动载荷罗盘
 

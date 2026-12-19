@@ -10,7 +10,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE = "wsy-sc/forma"
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 ARCHIVE = ROOT / "_build" / "publish" / f"{MODULE.replace('/', '-')}-{VERSION}.zip"
 PACKAGES = ("", "design", "fem", "contour")
 INTERFACE = "pkg.generated.mbti"
@@ -28,7 +28,7 @@ def moon(directory, command, *args):
 
 
 def expected_files():
-    files = {"moon.mod", "CORE.md", "LICENSE", "THIRD_PARTY_NOTICES"}
+    files = {"moon.mod", "CORE.md", "README.mbt.md", "LICENSE", "THIRD_PARTY_NOTICES"}
     for package in PACKAGES:
         base = ROOT / package
         require(base.is_dir() and not base.is_symlink(), f"bad package directory {base}")
@@ -99,11 +99,33 @@ def check_interfaces(directory):
     require(not changed, f"regenerate interfaces with moon info --frozen: {changed}")
 
 
+def check_documentation(directory):
+    """Verify the same root readme field consumed by the public documentation site."""
+    moon(directory, "doc")
+    root = directory / "_build" / "doc" / MODULE
+    for package in ("", "fem"):
+        source = (directory / package / "README.mbt.md").read_bytes()
+        require(not source.startswith(b"\xef\xbb\xbf"), "unexpected UTF-8 BOM")
+        content = source.decode("utf-8")
+        rendered = json.loads((root / package / "resource.json").read_text(encoding="utf-8"))
+        require(content.strip() and rendered.get("readme_content", "").strip() == content.strip(),
+                f"module documentation missing or truncated in {package or MODULE}")
+        for target in re.findall(r"\]\(([^)]+)\)", content):
+            require(target.startswith(("https://github.com/wsy-sc/forma",
+                                       "https://raw.githubusercontent.com/wsy-sc/forma/")),
+                    f"unresolved documentation link {target}")
+    print("Module and FEM introductions are present in the extracted documentation.")
+
+
 def check_examples(directory):
     """Run all documented snippets against the extracted public API."""
     readme = (directory / "CORE.md").read_text(encoding="utf-8")
     examples = re.findall(r"(?ms)^~~~mbt\n(.*?)^~~~$", readme)
     require(len(examples) == 4, "expected four public API examples")
+    intro = (directory / "README.mbt.md").read_text(encoding="utf-8")
+    snippets = re.findall(r"(?ms)^~~~mbt nocheck\n(.*?)^~~~$", intro)
+    require(len(snippets) == 1, "expected a getting-started snippet")
+    examples.extend(snippets)
     demo = directory / "usage"
     demo.mkdir()
     (demo / "moon.pkg").write_text(
@@ -111,14 +133,15 @@ def check_examples(directory):
     code = "\n".join("fn demo%d() -> Unit {\n%s}\n" % (i, snippet)
                      for i, snippet in enumerate(examples))
     (demo / "main.mbt").write_text(
-        code + "\nfn main {\n  demo0()\n  demo1()\n  demo2()\n  demo3()\n}\n", encoding="utf-8")
+        code + "\nfn main {\n  demo0()\n  demo1()\n  demo2()\n  demo3()\n  demo4()\n}\n", encoding="utf-8")
     run = subprocess.run(["moon", "run", "usage", "--target", "native", "--frozen",
                           "--release", "--deny-warn"], cwd=directory,
                          stdout=subprocess.PIPE, check=True, text=True)
-    require(len(run.stdout.splitlines()) >= 3, "examples produced no trajectory")
-    require(run.stdout.splitlines()[-3] == "3", "expected three verified additions")
-    require(run.stdout.splitlines()[-1] == "true", "expected a bounded load response")
-    print("All four CORE.md examples ran against the extracted archive.")
+    require(len(run.stdout.splitlines()) >= 4, "examples produced no trajectory")
+    require(run.stdout.splitlines()[-4] == "3", "expected three verified additions")
+    require(run.stdout.splitlines()[-2] == "true", "expected a bounded load response")
+    require(int(run.stdout.splitlines()[-1]) >= -1, "invalid cut index")
+    print("All five documentation examples ran against the extracted archive.")
 
 
 def main():
@@ -141,6 +164,7 @@ def main():
         check_dependencies(directory)
         moon(directory, "test", "--target", "native")
         check_interfaces(directory)
+        check_documentation(directory)
         check_examples(directory)
     print(f"{ARCHIVE.name}: {len(expected)} files, {len(PACKAGES)} matching interfaces, "
           "no third-party dependencies. Extracted Native tests passed.")
