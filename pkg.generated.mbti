@@ -13,6 +13,8 @@ pub fn envelope(Array[Load], Array[FixedArray[Double]]) -> Result[Envelope, Stri
 
 pub fn preset(Int32, Int32, Int32, Double, Double) -> Result[Problem, String]
 
+pub fn reinforce(Problem, FixedArray[Double], Double, source_iteration? : Int32, limit? : Int32) -> Result[Reinforcement, String]
+
 pub fn start(Problem, reference? : Bool) -> Result[Session, String]
 
 pub fn study(Problem, FixedArray[Double], source_iteration? : Int32, thresholds? : Array[Double]) -> Result[Study, String]
@@ -22,6 +24,16 @@ pub fn valid_mesh(Int32, Int32) -> Bool
 // Errors
 
 // Types and methods
+#derive(@json.ToJson)
+pub struct Addition {
+  cell : Int32
+  gains : FixedArray[Double]
+  predicted : Double
+  peak : Double
+  compliance : Double
+  residual : Double
+}
+
 #derive(@json.ToJson)
 pub struct Cut {
   threshold : Double
@@ -93,6 +105,21 @@ pub(all) struct Problem {
   mask : FixedArray[Int32]
   fixed : FixedArray[Bool]
   loads : Array[Load]
+}
+
+#derive(@json.ToJson)
+pub struct Reinforcement {
+  problem : Problem
+  density : FixedArray[Double]
+  source_iteration : Int32
+  threshold : Double
+  initial : FixedArray[Bool]
+  start : CutSolution
+  limit : Int32
+  steps : Array[Addition]
+  finish : CutSolution
+  baseline_cells : Array[Int32]
+  baseline : CutSolution?
 }
 
 type Session
