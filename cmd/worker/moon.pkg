@@ -1,4 +1,5 @@
 import {
+  "moonbitlang/core/json",
   "wsy-sc/forma",
   "wsy-sc/forma/contour",
 }

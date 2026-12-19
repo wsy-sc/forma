@@ -35,7 +35,7 @@ function checked(result) {
   for (let i = 0, c; i < 1024 && (c = api.errorUnit(i)) >= 0; i++) msg += String.fromCharCode(c);
   throw Error(msg || 'MoonBit error');
 }
-function prepare(p) {
+function fillProblem(p) {
   checked(api.init(p.nx, p.ny, p.budget, p.radius));
   p.mask.forEach((kind, i) => {
     if (kind) checked(api.mask(i, kind));
@@ -49,7 +49,6 @@ function prepare(p) {
       if (v) checked(api.force(i, v));
     });
   }
-  checked(api.prepare(0));
 }
 function vector(id, n, offset = 0) {
   const v = new Float64Array(n);
@@ -119,23 +118,26 @@ function schedule() {
 }
 self.onmessage = async ({ data }) => {
   try {
-    if (data.type === 'outline') {
+    if (['outline','study','solid'].includes(data.type)) {
       await loadEngine(false);
       if (api.beginOutline(data.nx, data.ny) < 0) throw Error('无效网格');
       data.density.forEach((v, i) => {
         if (api.setDensity(i, v) < 0) throw Error('无效密度');
       });
-      const len = api.extractOutline(0.5);
+      if(data.type==='study')fillProblem(data.model);
+      const len = data.type==='study'?checked(api.buildStudy(data.iteration)):
+        data.type==='solid'?checked(api.solidOutline()):api.extractOutline(0.5);
       if (len < 0) throw Error('轮廓提取失败');
       const codes = new Uint16Array(len);
       for (let i = 0; i < len; i++) codes[i] = api.outlineUnit(i);
-      postMessage({ type: 'outline', codes }, [codes.buffer]);
+      postMessage({ type: data.type, codes }, [codes.buffer]);
       return;
     }
     if (data.type === 'start') {
       const backend = await loadEngine(data.useJS);
       postMessage({ type: 'ready', backend });
-      prepare(data.model);
+      fillProblem(data.model);
+      checked(api.prepare(0));
       model = data.model;
     } else if (data.type === 'step') {
       paused = true;

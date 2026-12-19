@@ -6,6 +6,8 @@ pub fn add_case(Double) -> Int32
 
 pub fn begin_outline(Int32, Int32) -> Int32
 
+pub fn build_study(Int32) -> Int32
+
 pub fn error_unit(Int32) -> Int32
 
 pub fn extract_outline(Double) -> Int32
@@ -25,6 +27,8 @@ pub fn read_value(Int32, Int32) -> Double
 pub fn set_density(Int32, Double) -> Int32
 
 pub fn set_mask(Int32, Int32) -> Int32
+
+pub fn solid_outline() -> Int32
 
 pub fn step() -> Int32
 
