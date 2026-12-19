@@ -10,10 +10,11 @@ for target in native wasm-gc js; do
   moon test --target "$target" --release --frozen --deny-warn
 done
 bash scripts/build.sh
-for script in web/*.js tests/{bridge.mjs,study.mjs,reinforce.mjs,browser.cjs}; do node --check "$script"; done
+for script in web/*.js tests/{bridge.mjs,study.mjs,reinforce.mjs,stress.mjs,browser.cjs}; do node --check "$script"; done
 node tests/bridge.mjs
 node tests/study.mjs
 node tests/reinforce.mjs
+node tests/stress.mjs
 python3 -B scripts/package_check.py
 mkdir -p _build/check
 bin=_build/native/release/build/cmd/forma/forma.exe
@@ -34,6 +35,8 @@ if [[ "${1:-}" == "--full" || "${1:-}" == "--e2e" ]]; then
   "${PYTHON:-python3}" -B tests/reinforce.py _build/check/reinforce.json --svg _build/check/reinforce.svg --exhaustive --mutate
   "${PYTHON:-python3}" -B tests/refine.py _build/check/refine.json --svg _build/check/refine.svg --mutate
   "${PYTHON:-python3}" -B tests/refine.py examples/repair-result.json --svg examples/repair.svg --mutate
+  "${PYTHON:-python3}" -B tests/stress.py _build/check/stress.json --probes _build/check/probes.json --mutate
+  "${PYTHON:-python3}" -B tests/stress.py _build/check/stress-eight.json --mutate
   "${PYTHON:-python3}" -B tests/sweep.py > _build/check/sweep-additions.json
   "${PYTHON:-python3}" -B tests/refine.py --matrix > _build/check/sweep-refine.json
   "${PYTHON:-python3}" -B tests/holdout.py > _build/check/holdout.json
