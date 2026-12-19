@@ -4,7 +4,7 @@
 
 [在线工作台](https://wsy-sc.github.io/forma/) · [离线单文件](Forma.html) · [Mooncakes](https://mooncakes.io/docs/wsy-sc/forma) · [核心库用法](CORE.md) · [架构](docs/ARCHITECTURE.md) · [验收记录](docs/checks-v0.4.log)
 
-0.4.1 补齐了核心包的在线使用说明和解包后的文档检查。数值实现、离线工作台与 0.4.0 相同。
+0.4.1 补齐了核心包的在线使用说明和解包后的文档检查。数值实现与 0.4.0 相同。离线包已更新 Wasm 模块版本标识。
 
 ## 转动载荷罗盘
 
