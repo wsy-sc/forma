@@ -93,6 +93,8 @@ python3 -B tests/cuts.py _build/cuts.json --svg _build/chosen.svg --mutate
 
 已配好 Playwright Core、Chromium 和科学计算环境时，`bash scripts/check.sh --e2e` 可从构建一直运行到浏览器下载物的独立验算。`python3 scripts/package_check.py` 只在本地生成核心压缩包，逐项核对文件和依赖，并在解包副本中运行测试和重新生成接口。
 
+若要从分发包干净重建，运行 `python3 -B scripts/release.py --verify`。脚本使用 Git 隔离临时副本的忽略规则，重建引擎与离线文件，并逐字节核对重新生成的源码 ZIP。输出为 `Forma-source.zip` 和 `Forma-source.zip.sha256`，全过程只在本地进行。
+
 ## 使用 MoonBit 库
 
 把本地模块作为依赖后，在消费方的 `moon.pkg` 导入 `"wsy-sc/forma"`。下例创建半 MBB 梁并计算一帧。完整迭代时应在 `frame.converged` 为真后退出，显式处理 `Err`，并设步数上限。

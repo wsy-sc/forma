@@ -76,4 +76,12 @@ python3 -B tests/cuts.py _build/cuts.json --svg _build/chosen.svg --mutate
 - Chromium 从离线文件和本地服务分别下载 JSON 与 SVG，逐字节比对一致，下载文件均经过独立复算。[390 像素视口](study-mobile.png)与 320 像素宽度均有横向溢出断言。未在实体手机上测试。
 - Wasm-GC 引擎为 62,108 字节。单文件离线版含 JS 后备目标、Worker、界面和许可声明，共 478,226 字节。核心包本地解压后复测并重新生成四个接口，核对编译依赖和 [API 示例](../CORE.md)。
 
+## 从分发包重建
+
+运行 `python3 -B scripts/release.py --verify` 和 `sha256sum -c Forma-source.zip.sha256`。第一条命令核对许可与声明，在临时目录中解压、重建三端并测试核心包，最后重新生成源码归档。Wasm-GC、JS、离线 HTML 和整个源码 ZIP 与本地输入逐字节一致时才替换根目录的分发包。Native 程序只做构建与功能验收。
+
+此检查还需要 Git。临时副本初始化空仓库以隔离上层忽略规则，结束时自动清理。直接在被父仓库忽略的子目录中执行 `moon package` 有可能得到空 ZIP，建议使用 `python3 -B scripts/package_check.py` 核对实际内容。`repository` 暂未指定，Moon 会提示该元数据为空。
+
+## 适用范围
+
 此实验使用二维小应变平面应力模型，材料、长度和载荷均已归一化。点接触的拒绝来自建模规则。局部应力、稳定性、疲劳、制造工艺和真实承载能力仍需独立工程评估。
