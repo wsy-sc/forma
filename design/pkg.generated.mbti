@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "forma/topopt/design"
+package "wsy-sc/forma/design"
 
 // Values
 pub fn prepare(Int32, Int32, Double, Double, FixedArray[Int32]) -> Result[Domain, String]

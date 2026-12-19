@@ -2,9 +2,9 @@
 /// Each Worker has its own instance. The integer API keeps all object graphs
 /// inside the MoonBit heap, independent of the host's GC implementation.
 priv struct State {
-  mut problem : @topopt.Problem?
-  mut session : @topopt.Session?
-  mut frame : @topopt.Frame?
+  mut problem : @forma.Problem?
+  mut session : @forma.Session?
+  mut frame : @forma.Frame?
   mut error : String
 }
 
@@ -31,7 +31,7 @@ pub fn init_problem(
   state.frame = None
   state.session = None
   state.error = ""
-  if !@topopt.valid_mesh(nx, ny) {
+  if !@forma.valid_mesh(nx, ny) {
     return reject("invalid mesh")
   }
   state.problem = Some({
@@ -95,7 +95,7 @@ pub fn force(i : Int32, value : Double) -> Int32 {
 #export_name("prepare")
 pub fn prepare(mode : Int32) -> Int32 {
   guard state.problem is Some(p) else { return reject("missing input") }
-  match @topopt.start(p, reference=mode == 1) {
+  match @forma.start(p, reference=mode == 1) {
     Err(e) => reject(e)
     Ok(session) => {
       state.problem = None

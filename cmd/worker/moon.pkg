@@ -1,6 +1,6 @@
 import {
-  "forma/topopt",
-  "forma/topopt/contour",
+  "wsy-sc/forma",
+  "wsy-sc/forma/contour",
 }
 
 pkgtype(kind: "foreign_library")

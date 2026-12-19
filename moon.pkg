@@ -1,4 +1,4 @@
 import {
-  "forma/topopt/fem",
-  "forma/topopt/design",
+  "wsy-sc/forma/fem",
+  "wsy-sc/forma/design",
 }

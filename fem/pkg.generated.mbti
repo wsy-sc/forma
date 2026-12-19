@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "forma/topopt/fem"
+package "wsy-sc/forma/fem"
 
 // Values
 pub fn audit(Int32, Int32, FixedArray[Double], FixedArray[Bool], FixedArray[Double], FixedArray[Double]) -> Result[Solution, String]

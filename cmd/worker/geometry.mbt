@@ -16,7 +16,7 @@ let outline : Outline = { nx: 0, ny: 0, values: [], data: "", }
 pub fn begin_outline(nx : Int32, ny : Int32) -> Int32 {
   outline.data = ""
   outline.values = []
-  if !@topopt.valid_mesh(nx, ny) {
+  if !@forma.valid_mesh(nx, ny) {
     return -1
   }
   outline.nx = nx

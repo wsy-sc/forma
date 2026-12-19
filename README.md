@@ -63,11 +63,11 @@ python3 -B tests/snapshot.py examples/two-loads.snapshot.json
 
 ## 使用 MoonBit 库
 
-把本地模块作为依赖后，在消费方的 `moon.pkg` 导入 `"forma/topopt"`。下例创建半 MBB 梁并计算一帧。完整迭代时应在 `frame.converged` 为真后退出，显式处理 `Err`，并设步数上限。
+把本地模块作为依赖后，在消费方的 `moon.pkg` 导入 `"wsy-sc/forma"`。下例创建半 MBB 梁并计算一帧。完整迭代时应在 `frame.converged` 为真后退出，显式处理 `Err`，并设步数上限。
 
 ~~~mbt
-let problem = @topopt.preset(0, 60, 20, 0.4, 1.5).unwrap()
-let session = @topopt.start(problem).unwrap()
+let problem = @forma.preset(0, 60, 20, 0.4, 1.5).unwrap()
+let session = @forma.start(problem).unwrap()
 let frame = session.step().unwrap()
 println(frame.compliance)
 ~~~

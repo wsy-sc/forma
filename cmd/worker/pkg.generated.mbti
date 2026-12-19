@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "forma/topopt/cmd/worker"
+package "wsy-sc/forma/cmd/worker"
 
 // Values
 pub fn add_case(Double) -> Int32

@@ -1,9 +1,9 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "forma/topopt"
+package "wsy-sc/forma"
 
 import {
-  "forma/topopt/fem",
   "moonbitlang/core/json",
+  "wsy-sc/forma/fem",
 }
 
 // Values

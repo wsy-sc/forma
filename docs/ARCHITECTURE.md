@@ -6,7 +6,7 @@ The browser and the headless CLI use the **same** deterministic MoonBit engine. 
 
     web / editor & canvas  →  worker (generation, cancellation)  →  cmd/worker · Wasm-GC
                                                                          ↓
-    terminal / JSONL     →  cmd/forma · Native  ───────────────────→  forma/topopt
+    terminal / JSONL     →  cmd/forma · Native  ───────────────────→  wsy-sc/forma
                                                                   ↙             ↘
                                                     design · filter & OC      fem · Q4 & LDLᵀ
                                                                   ↓             ↓
