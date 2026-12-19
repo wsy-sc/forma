@@ -13,8 +13,7 @@
     currentCase = 0;
   const grade = (c) => (!c.result ? 'fail' : c.within_budget ? 'pass' : 'over');
   const pct = (x) => (x * 100).toFixed(2) + '%';
-  const pretty = (t) =>
-    Math.abs(100 * t - Math.round(100 * t)) < 1e-9 ? t.toFixed(2) : t.toPrecision(6);
+  const pretty = (t) => (Math.abs(100 * t - Math.round(100 * t)) < 1e-9 ? t.toFixed(2) : t.toPrecision(6));
   const label = (c) => ({ pass: '通过检验', fail: '未通过检验', over: '材料超预算' })[grade(c)];
   const put = (id, s) => ($(id).textContent = s);
   $('twoLoads').onclick = () => {
@@ -54,10 +53,7 @@
     source = structuredClone(model);
     mode = 0;
     currentCase = active;
-    put(
-      'studySource',
-      `第 ${f.iteration} 帧　·　${input.nx} × ${input.ny}　·　${input.loads.length} 个工况`,
-    );
+    put('studySource', `第 ${f.iteration} 帧　·　${input.nx} × ${input.ny}　·　${input.loads.length} 个工况`);
     loading('正在移除空单元，逐个阈值重新求解…');
     dialog.showModal();
     const job = (background = new Worker(workerURL));
@@ -169,10 +165,17 @@
       put('coeff', `${a.toFixed(4)} A ${b < 0 ? '-' : '+'} ${Math.abs(b).toFixed(4)} B`);
     }
     put('cutCount', `${c.cells} / ${p.nx * p.ny} 格`);
+    const room = Math.min(32, Math.max(0, allowed - c.cells));
+    $('runBoost').disabled = !s || !room || !c.within_budget;
+    $('boostQuota').textContent = s && room && c.within_budget ? ' · ≤ ' + room + ' 格' : '';
+    $('runBoost').title =
+      !s || !c.within_budget
+        ? '请先选择合格实体'
+        : room
+          ? '在剩余预算内逐格降低最不利组合柔顺度'
+          : '预算已用完，可选材料更少的合格实体';
     $('cutSVG').disabled = !s || !c.within_budget;
-    $('cutSVG').title = $('cutSVG').disabled
-      ? '仅可导出通过力学与预算检验的实体'
-      : '导出当前受检实体边界';
+    $('cutSVG').title = $('cutSVG').disabled ? '仅可导出通过力学与预算检验的实体' : '导出当前受检实体边界';
     all('#cutViews button').forEach((b, j) => (b.disabled = j > 0 && !s));
     all('#cutBars button').forEach((b, j) => {
       b.setAttribute('aria-pressed', i === j);
@@ -197,6 +200,9 @@
   $('cutCase').onchange = (e) => {
     currentCase = Number(e.target.value);
     draw();
+  };
+  $('runBoost').onclick = () => {
+    if (report && !$('runBoost').disabled) openReinforcement(report, cursor, source);
   };
   $('cutJSON').onclick = () => {
     if (report)
@@ -232,166 +238,165 @@
   };
   function draw() {
     if (!report || !dialog.open) return;
-    const { nx, ny, loads, kind } = source,
-      c = report.cuts[cursor],
-      s = c.result;
-    const width = canvas.clientWidth,
-      height = canvas.clientHeight;
-    if (!width || !height) return;
-    const compact = width < 530,
-      dpr = Math.min(devicePixelRatio, 2);
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    const g = canvas.getContext('2d');
-    g.scale(dpr, dpr);
-    const scale = Math.min((width - (compact ? 46 : 100)) / nx, (height - (compact ? 100 : 134)) / ny);
-    const x = (width - nx * scale) / 2,
-      y = (height - ny * scale) / 2 + (compact ? 6 : 8);
-    function line(x1, y1, x2, y2, col, w = 1) {
-      g.strokeStyle = col;
-      g.lineWidth = w;
-      g.beginPath();
-      g.moveTo(x1, y1);
-      g.lineTo(x2, y2);
-      g.stroke();
-    }
-    function circle(a, b, r, fill, stroke, w = 1) {
-      g.beginPath();
-      g.arc(a, b, r, 0, Math.PI * 2);
-      g.fillStyle = fill;
-      g.fill();
-      g.strokeStyle = stroke;
-      g.lineWidth = w;
-      g.stroke();
-    }
-    g.fillStyle = '#33505b';
-    for (let j = 0; j < height; j += 16) for (let i = 0; i < width; i += 16) g.fillRect(i, j, 1, 1);
-    g.setLineDash([4, 4]);
-    g.strokeStyle = '#65808a';
-    g.lineWidth = 0.9;
-    g.strokeRect(x, y, nx * scale, ny * scale);
-    g.setLineDash([]);
-    let multiplier = 0,
-      peak = 0,
-      u = null;
-    const legend = $('cutLegend');
-    if (mode === 1) {
-      peak = Math.max(...s.stress);
-      legend.innerHTML = `σ　0 <i></i> ${peak.toPrecision(3)}`;
-    } else if (mode === 2) {
-      u = currentCase === 2 ? s.mixed_displacement : s.displacements[currentCase];
-      for (let i = 0; i < u.length; i += 2) peak = Math.max(peak, Math.hypot(u[i], u[i + 1]));
-      multiplier = (ny * 0.13) / (peak || 1);
-      legend.textContent = `原形叠加　·　位移 × ${multiplier.toPrecision(3)}　·　峰值 ${peak.toPrecision(3)}`;
-    } else
-      legend.textContent = c.contacts.length
-        ? `橙圈 · 角点接触 × ${c.contacts.length}`
-        : '浅色为实体　·　空格无刚度';
-    const colors = [
-      [70, 104, 187],
-      [27, 161, 228],
-      [46, 212, 189],
-      [255, 215, 99],
-      [255, 99, 68],
-    ];
-    function heat(v) {
-      const t = Math.min(4, (4 * v) / (peak || 1)),
-        k = Math.min(3, Math.floor(t));
-      return (
-        'rgb(' + colors[k].map((a, i) => Math.round(a + (colors[k + 1][i] - a) * (t - k))).join(',') + ')'
-      );
-    }
-    function pos(i) {
-      return [
-        x + ((i % (nx + 1)) + (u ? multiplier * u[2 * i] : 0)) * scale,
-        y + (Math.floor(i / (nx + 1)) + (u ? multiplier * u[2 * i + 1] : 0)) * scale,
-      ];
-    }
-    if (mode === 2) {
-      g.fillStyle = '#5e808d';
-      c.solid.forEach((solid, i) => {
-        if (solid)
-          g.fillRect(x + (i % nx) * scale, y + Math.floor(i / nx) * scale, scale + 0.3, scale + 0.3);
-      });
-    }
-    const mint = g.createLinearGradient(x, y, x + nx * scale, y + ny * scale);
-    mint.addColorStop(0, '#abf2dd');
-    mint.addColorStop(0.58, '#55dbbf');
-    mint.addColorStop(1, '#24bcaf');
-    c.solid.forEach((solid, i) => {
-      if (!solid) return;
-      const a = i + Math.floor(i / nx);
-      g.beginPath();
-      g.moveTo(...pos(a));
-      for (const node of [a + 1, a + nx + 2, a + nx + 1]) g.lineTo(...pos(node));
-      g.closePath();
-      g.fillStyle = mode === 1 ? heat(s.stress[i]) : mint;
-      g.fill();
-      g.strokeStyle = mode === 1 ? g.fillStyle : '#123c4855';
-      g.lineWidth = mode === 1 ? 0.75 : 0.52;
-      g.stroke();
-    });
-    const ink = '#c6e2e8',
-      base = y + ny * scale;
-    if (kind !== 2) {
-      line(x - 2, y, x - 2, base, ink, 2);
-      for (let j = y; j < base - 4; j += 8) line(x - 2, j, x - 9, j + 7, ink);
-    }
-    if (kind !== 1) {
-      for (const a of kind === 2 ? [x, x + nx * scale] : [x + nx * scale]) {
-        g.beginPath();
-        g.moveTo(a, base);
-        g.lineTo(a - 7, base + 10);
-        g.lineTo(a + 7, base + 10);
-        g.closePath();
-        g.strokeStyle = ink;
-        g.stroke();
-        if (a > x) line(a - 8, base + 13, a + 8, base + 13, ink);
-      }
-    }
-    loads.forEach((load, id) => {
-      if (mode === 2 && currentCase !== 2 && currentCase !== id) return;
-      const fraction = mode === 2 && currentCase === 2 ? s.envelope.coefficients[id] : 1;
-      if (Math.abs(fraction) < 1e-10) return;
-      const [cx, cy] = pos(load.py * (nx + 1) + load.px);
-      const [dx, dy] = forceDir[(load.dir + (fraction < 0 ? 2 : 0)) % 4],
-        color = id ? '#edacff' : '#ff915d';
-      const len = (compact ? 13 : 18) + (compact ? 10 : 18) * Math.abs(fraction);
-      const sign =
-        cx - dx * len < 7 ||
-        cx - dx * len > width - 7 ||
-        cy - dy * len < 49 ||
-        cy - dy * len > height - 27
-          ? 1
-          : -1;
-      g.save();
-      g.translate(cx, cy);
-      g.rotate(Math.atan2(-dx, dy));
-      const tip = sign === 1 ? len : -6;
-      line(0, sign === 1 ? 0 : -len, 0, tip - 4, color, 2.5);
-      g.beginPath();
-      g.moveTo(0, tip);
-      g.lineTo(-4, tip - 9);
-      g.lineTo(4, tip - 9);
-      g.closePath();
-      g.fillStyle = color;
-      g.fill();
-      g.restore();
-      circle(cx, cy, 4, color, '#fff', 1.2);
-      if (!compact && loads.length > 1) {
-        g.font = 'bold 12px "Segoe UI",sans-serif';
-        g.fillStyle = color;
-        g.strokeStyle = '#12313b';
-        g.lineWidth = 2.6;
-        g.strokeText(id ? 'B' : 'A', cx + 10, cy + sign * dy * len * 0.65);
-        g.fillText(id ? 'B' : 'A', cx + 10, cy + sign * dy * len * 0.65);
-      }
-    });
-    for (const node of c.contacts) {
-      const [a, b] = pos(node);
-      circle(a, b, compact ? 6 : 10, '#ff6c3150', '#ff915d', 2);
-      circle(a, b, 2.5, '#ff7b40', '#fff', 1);
-    }
+    drawSolidModel(canvas, source, report.cuts[cursor], mode, currentCase, $('cutLegend'));
   }
   new ResizeObserver(draw).observe(canvas);
 })();
+
+// Both inspectors share the same screen transformation, supports and
+// displacement scale. Overlays are in grid coordinates before force arrows.
+function drawSolidModel(canvas, source, c, mode, currentCase, legend, overlay) {
+  const { nx, ny, loads, kind } = source,
+    s = c.result;
+  const width = canvas.clientWidth,
+    height = canvas.clientHeight;
+  if (!width || !height) return;
+  const compact = width < 530,
+    dpr = Math.min(devicePixelRatio, 2);
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  const g = canvas.getContext('2d');
+  g.scale(dpr, dpr);
+  const scale = Math.min((width - (compact ? 46 : 100)) / nx, (height - (compact ? 100 : 134)) / ny);
+  const x = (width - nx * scale) / 2,
+    y = (height - ny * scale) / 2 + (compact ? 6 : 8);
+  function line(x1, y1, x2, y2, col, w = 1) {
+    g.strokeStyle = col;
+    g.lineWidth = w;
+    g.beginPath();
+    g.moveTo(x1, y1);
+    g.lineTo(x2, y2);
+    g.stroke();
+  }
+  function circle(a, b, r, fill, stroke, w = 1) {
+    g.beginPath();
+    g.arc(a, b, r, 0, Math.PI * 2);
+    g.fillStyle = fill;
+    g.fill();
+    g.strokeStyle = stroke;
+    g.lineWidth = w;
+    g.stroke();
+  }
+  g.fillStyle = '#33505b';
+  for (let j = 0; j < height; j += 16) for (let i = 0; i < width; i += 16) g.fillRect(i, j, 1, 1);
+  g.setLineDash([4, 4]);
+  g.strokeStyle = '#65808a';
+  g.lineWidth = 0.9;
+  g.strokeRect(x, y, nx * scale, ny * scale);
+  g.setLineDash([]);
+  let multiplier = 0,
+    peak = 0,
+    u = null;
+  if (mode === 1) {
+    peak = Math.max(...s.stress);
+    legend.innerHTML = `σ　0 <i></i> ${peak.toPrecision(3)}`;
+  } else if (mode === 2) {
+    u = currentCase === 2 ? s.mixed_displacement : s.displacements[currentCase];
+    for (let i = 0; i < u.length; i += 2) peak = Math.max(peak, Math.hypot(u[i], u[i + 1]));
+    multiplier = (ny * 0.13) / (peak || 1);
+    legend.textContent = `原形叠加　·　位移 × ${multiplier.toPrecision(3)}　·　峰值 ${peak.toPrecision(3)}`;
+  } else
+    legend.textContent = c.contacts.length
+      ? `橙圈 · 角点接触 × ${c.contacts.length}`
+      : '浅色为实体　·　空格无刚度';
+  const colors = [
+    [70, 104, 187],
+    [27, 161, 228],
+    [46, 212, 189],
+    [255, 215, 99],
+    [255, 99, 68],
+  ];
+  function heat(v) {
+    const t = Math.min(4, (4 * v) / (peak || 1)),
+      k = Math.min(3, Math.floor(t));
+    return 'rgb(' + colors[k].map((a, i) => Math.round(a + (colors[k + 1][i] - a) * (t - k))).join(',') + ')';
+  }
+  function pos(i) {
+    return [
+      x + ((i % (nx + 1)) + (u ? multiplier * u[2 * i] : 0)) * scale,
+      y + (Math.floor(i / (nx + 1)) + (u ? multiplier * u[2 * i + 1] : 0)) * scale,
+    ];
+  }
+  if (mode === 2) {
+    g.fillStyle = '#5e808d';
+    c.solid.forEach((solid, i) => {
+      if (solid) g.fillRect(x + (i % nx) * scale, y + Math.floor(i / nx) * scale, scale + 0.3, scale + 0.3);
+    });
+  }
+  const mint = g.createLinearGradient(x, y, x + nx * scale, y + ny * scale);
+  mint.addColorStop(0, '#abf2dd');
+  mint.addColorStop(0.58, '#55dbbf');
+  mint.addColorStop(1, '#24bcaf');
+  c.solid.forEach((solid, i) => {
+    if (!solid) return;
+    const a = i + Math.floor(i / nx);
+    g.beginPath();
+    g.moveTo(...pos(a));
+    for (const node of [a + 1, a + nx + 2, a + nx + 1]) g.lineTo(...pos(node));
+    g.closePath();
+    g.fillStyle = mode === 1 ? heat(s.stress[i]) : mint;
+    g.fill();
+    g.strokeStyle = mode === 1 ? g.fillStyle : '#123c4855';
+    g.lineWidth = mode === 1 ? 0.75 : 0.52;
+    g.stroke();
+  });
+  overlay?.({ g, scale, x, y, circle, line, pos, width, height });
+  const ink = '#c6e2e8',
+    base = y + ny * scale;
+  if (kind !== 2) {
+    line(x - 2, y, x - 2, base, ink, 2);
+    for (let j = y; j < base - 4; j += 8) line(x - 2, j, x - 9, j + 7, ink);
+  }
+  if (kind !== 1) {
+    for (const a of kind === 2 ? [x, x + nx * scale] : [x + nx * scale]) {
+      g.beginPath();
+      g.moveTo(a, base);
+      g.lineTo(a - 7, base + 10);
+      g.lineTo(a + 7, base + 10);
+      g.closePath();
+      g.strokeStyle = ink;
+      g.stroke();
+      if (a > x) line(a - 8, base + 13, a + 8, base + 13, ink);
+    }
+  }
+  loads.forEach((load, id) => {
+    if (mode === 2 && currentCase !== 2 && currentCase !== id) return;
+    const fraction = mode === 2 && currentCase === 2 ? s.envelope.coefficients[id] : 1;
+    if (Math.abs(fraction) < 1e-10) return;
+    const [cx, cy] = pos(load.py * (nx + 1) + load.px);
+    const [dx, dy] = forceDir[(load.dir + (fraction < 0 ? 2 : 0)) % 4],
+      color = id ? '#edacff' : '#ff915d';
+    const len = (compact ? 13 : 18) + (compact ? 10 : 18) * Math.abs(fraction);
+    const sign =
+      cx - dx * len < 7 || cx - dx * len > width - 7 || cy - dy * len < 49 || cy - dy * len > height - 27
+        ? 1
+        : -1;
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(Math.atan2(-dx, dy));
+    const tip = sign === 1 ? len : -6;
+    line(0, sign === 1 ? 0 : -len, 0, tip - 4, color, 2.5);
+    g.beginPath();
+    g.moveTo(0, tip);
+    g.lineTo(-4, tip - 9);
+    g.lineTo(4, tip - 9);
+    g.closePath();
+    g.fillStyle = color;
+    g.fill();
+    g.restore();
+    circle(cx, cy, 4, color, '#fff', 1.2);
+    if (!compact && loads.length > 1) {
+      g.font = 'bold 12px "Segoe UI",sans-serif';
+      g.fillStyle = color;
+      g.strokeStyle = '#12313b';
+      g.lineWidth = 2.6;
+      g.strokeText(id ? 'B' : 'A', cx + 10, cy + sign * dy * len * 0.65);
+      g.fillText(id ? 'B' : 'A', cx + 10, cy + sign * dy * len * 0.65);
+    }
+  });
+  for (const node of c.contacts) {
+    const [a, b] = pos(node);
+    circle(a, b, compact ? 6 : 10, '#ff6c3150', '#ff915d', 2);
+    circle(a, b, 2.5, '#ff7b40', '#fff', 1);
+  }
+}

@@ -8,6 +8,7 @@
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="study.css" />
+    <link rel="stylesheet" href="reinforce.css" />
   </head>
   <body>
     <header>
@@ -38,13 +39,7 @@
       <input id="file" hidden type="file" accept=".json,application/json" />
       <button class="outline" id="import" data-i="upload">导入</button>
       <div class="drop">
-        <button
-          id="export"
-          class="dark"
-          data-i="download"
-          aria-expanded="false"
-          aria-controls="downloads"
-        >
+        <button id="export" class="dark" data-i="download" aria-expanded="false" aria-controls="downloads">
           导出<span data-i="down"></span>
         </button>
         <nav id="downloads" hidden>
@@ -165,13 +160,7 @@
               <button data-id="2" data-i="motion">位移幅值</button>
             </div>
             <div class="actions">
-              <button
-                class="icon"
-                id="undo"
-                aria-label="撤销"
-                title="撤销  Ctrl Z"
-                data-i="undo"
-              ></button>
+              <button class="icon" id="undo" aria-label="撤销" title="撤销  Ctrl Z" data-i="undo"></button>
               <button
                 class="icon"
                 id="redo"
@@ -207,9 +196,7 @@
             <div class="status">
               <span class="dot"></span><b id="state" role="status">准备计算</b><span id="mesh"></span>
             </div>
-            <div class="legend">
-              <span id="unit">ρ</span><span>0</span><i></i><span id="peak">1</span>
-            </div>
+            <div class="legend"><span id="unit">ρ</span><span>0</span><i></i><span id="peak">1</span></div>
             <div id="tools">
               <button data-id="0" data-i="move" title="移动载荷 (V)">载荷</button>
               <span class="divider"></span>
@@ -342,10 +329,91 @@
           </div>
         </div>
         <div class="row lab-export">
-          <p>只保留完整单元。推荐满足预算且柔顺度最低的已验算样本。检验限于二维线弹性模型。</p>
+          <button id="runBoost" class="dark" data-i="layers">逐格加固<span id="boostQuota"></span></button>
+          <p>仅对预算内的合格实体使用剩余材料。</p>
           <div>
             <button id="cutJSON" data-i="download" class="outline">检验报告 JSON</button>
             <button id="cutSVG" data-i="download" class="dark">实体 SVG</button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="boost" aria-labelledby="boostTitle">
+      <div class="lab-head row">
+        <div>
+          <h1 id="boostTitle" data-i="layers">逐格加固</h1>
+          <span id="boostSource"></span>
+        </div>
+        <button id="closeBoost" class="outline" data-i="undo">返回检验</button>
+      </div>
+      <div id="boostWait" role="status"></div>
+      <div id="boostBody" hidden>
+        <div class="boost-grid">
+          <div class="lab-visual">
+            <div class="lab-drawing">
+              <div class="row lab-views">
+                <div id="boostViews" class="segment">
+                  <button data-id="0">加固路径</button>
+                  <button data-id="1">收益热图</button>
+                  <button data-id="2">密度优先</button>
+                  <button data-id="3">最终变形</button>
+                </div>
+                <span id="boostBadge" class="lab-pin"></span>
+              </div>
+              <canvas id="boostCanvas" aria-label="加固位置与预测收益"></canvas>
+              <div class="row lab-foot"><span id="boostLegend"></span><span id="boostCount"></span></div>
+            </div>
+            <section class="boost-plot">
+              <div class="row">
+                <h2>最不利柔顺度 <b id="boostNow"></b></h2>
+                <span id="boostTurn"></span>
+              </div>
+              <svg id="boostChart" viewBox="0 0 680 76" preserveAspectRatio="none" aria-hidden="true"></svg>
+              <div class="row boost-transport">
+                <button id="boostBack" class="icon" data-i="back" aria-label="上一步"></button>
+                <button id="boostPlay" class="icon" data-i="play" aria-label="播放加固路径"></button>
+                <button id="boostNext" class="icon" data-i="next" aria-label="下一步"></button>
+                <input id="boostRange" type="range" min="0" max="0" value="0" aria-label="加固进度" />
+                <span id="boostStep"></span>
+              </div>
+            </section>
+          </div>
+          <section class="boost-detail">
+            <div>
+              <div class="row">
+                <h2>最终方案</h2>
+                <span id="boostUsed"></span>
+              </div>
+              <div id="boostDrop"></div>
+              <p>相对加固前的最不利柔顺度降幅</p>
+            </div>
+            <div class="boost-compare">
+              <div class="row"><span>原始实体</span><b id="boostBefore"></b></div>
+              <div class="boost-bar"><i></i></div>
+              <div id="boostControlRow">
+                <div class="row"><span>密度优先</span><b id="boostControl"></b></div>
+                <div class="boost-bar"><i id="controlBar"></i></div>
+              </div>
+              <div class="row"><strong>逐格加固</strong><b id="boostAfter"></b></div>
+              <div class="boost-bar"><i id="boostBar"></i></div>
+              <p id="boostDiff"></p>
+            </div>
+            <div class="boost-proof">
+              <div class="row"><span>候选评估次数</span><b id="boostTries"></b></div>
+              <div class="row"><span>最大预测相对差</span><b id="boostGap"></b></div>
+              <div class="row"><span>最大平衡残差</span><b id="boostR"></b></div>
+            </div>
+            <div class="boost-inspect" aria-live="polite">
+              <b id="boostFocus"></b>
+              <p id="boostExplanation"></p>
+            </div>
+          </section>
+        </div>
+        <div class="row lab-export">
+          <p>每步独立重解。密度优先按原密度从高到低添加合法单元。导出内容对应最终加固方案。</p>
+          <div>
+            <button id="boostJSON" class="outline" data-i="download">加固报告 JSON</button>
+            <button id="boostSVG" class="dark" data-i="download">加固 SVG</button>
           </div>
         </div>
       </div>
@@ -404,6 +472,11 @@
         双工况实体可在变形对照里选择最不利组合。引擎对 aA + bB 在 a² + b² = 1 下求最大柔顺度。A、B
         是输入的原始载荷，系数可以为负。该值与优化使用的加权平均分开显示。相反方向的整体组合给出同一柔顺度。
       </p>
+      <h3>06　逐格加固</h3>
+      <p>
+        在「实体检验」里选择还有预算的合格方案，点击「逐格加固」。每步比较所有共边合法空格，选择最能降低最不利柔顺度的一个，再重新求解。切到「收益热图」检查其他位置。每次最多加
+        32 格，局部选择不保证全局最优。
+      </p>
       <p class="note">
         二维线弹性平面应力模型，使用归一化单位。单元边长、厚度与实体弹性模量均为 1，泊松比为
         0.3。仅用于算法研究和概念设计，不用于安全认证。
@@ -413,5 +486,6 @@
     <script src="render.js"></script>
     <script src="app.js"></script>
     <script src="study.js"></script>
+    <script src="reinforce.js"></script>
   </body>
 </html>
