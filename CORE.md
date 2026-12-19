@@ -46,4 +46,27 @@ Each binary solve drops all void cells and inactive equations. Distinct componen
 
 For verified displacements U and the input load columns F, `envelope` finds a unit vector a maximizing aᵀFᵀUa. The weights in the design objective do not enter this calculation. The basis is unnormalized, and coefficients may be negative. The Jacobi residual and a floating-point upper estimate accompany the result. Every solved cut also checks the reconstructed mixed displacement against the combined force. This calculation only covers the supplied load subspace.
 
+## Spend unused material one cell at a time
+
+This external physical field has six solid cells at the chosen level. Use the same API on a session frame, with `source_iteration=frame.iteration` for provenance. The candidate mask always uses the unrounded threshold.
+
+~~~mbt
+let p = @forma.preset(1, 6, 3, 0.5, 1.0).unwrap()
+let rho = FixedArray::makei(18, fn(i) { if i < 6 { 0.9 } else { 0.1 } })
+let path = @forma.reinforce(p, rho, 0.7, limit=3).unwrap()
+let solid = path.initial.copy()
+for step in path.steps {
+  solid[step.cell] = true
+}
+let checked = @forma.solve_solid(p, solid).unwrap()
+println(path.steps.length())
+println(checked.envelope.compliance)
+~~~
+
+`reinforce` accepts a verified budget-feasible cut. A move adds an editable edge neighbor without creating point contact between distinct bodies. Each move maximizes the predicted decrease in worst-case compliance with a relative tie band of 10⁻¹⁰. Every choice is refactored and audited. The method is greedy. Its default limit is 32 moves, configurable from 1 through 64. A full budget or no useful legal move returns an empty path. `baseline` gives a second solution built by taking the highest-density legal cell at each step, or `None` if that path cannot match the material count.
+
+`step.gains` stores absolute decreases evaluated before a step. An unavailable cell has gain −1. `step.peak` and `step.compliance` are the worst and weighted compliances after accepting that step. The original and final solutions retain every displacement. `solve_solid` accepts any proposed binary layout satisfying the problem's masks, supports, loads and budget. It performs a fresh solve, independent of the saved path.
+
+The lower-level `@fem.Factor::addition_gains` requires a binary factor, original supports and already verified load-case displacements. It returns row-major matrices of compliance reductions for individual additions. Masks and material budgets are applied in the higher-level API.
+
 Apache-2.0. See LICENSE and THIRD_PARTY_NOTICES.
