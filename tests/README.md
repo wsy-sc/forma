@@ -200,3 +200,73 @@ browser test exercises the offline workbench and loopback site, verifies
 their downloaded reports and SVGs and compares their bytes. Artifacts
 are in `_build/check/browser` and `_build/check/served`. The full numerical
 record and limitations are in [STUDY.md](../docs/STUDY.md).
+
+## Reinforcement and budget repair
+
+After `bash scripts/build.sh`, run the two-load example through the Native CLI
+and both Worker targets. [reinforce.mjs](reinforce.mjs) starts Native from the
+problem and feeds the Workers the saved density and threshold. It compares
+gain fields, edits, responses and final SVGs, exercises manual solid solves
+and writes the Native reports for independent checks.
+
+~~~sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+node tests/reinforce.mjs
+python3 -B tests/reinforce.py _build/check/reinforce.json \
+  --svg _build/check/reinforce.svg --exhaustive --mutate
+python3 -B tests/refine.py _build/check/refine.json \
+  --svg _build/check/refine.svg --mutate
+python3 -B tests/sweep.py > _build/check/sweep-additions.json
+python3 -B tests/refine.py --matrix > _build/check/sweep-refine.json
+~~~
+
+These checks also run under `bash scripts/check.sh --full`. Both report
+readers accept workbench downloads. `--svg` scans the final cell coverage
+and `--mutate` tests rejection of altered data. The `--e2e` suite also saves
+an example starting above budget as `_build/check/browser/repair.json` and `repair.svg`.
+
+* [reinforce.py](reinforce.py) reconstructs legal edge neighbors and checks
+  the row-major tie rule, each chosen addition and the density-first control.
+  `--exhaustive` independently solves every legal candidate on the recorded
+  path, including unchosen cells. The two-load example has 3,394 such trials
+  over 17 steps. Each trial gets a fresh sparse LU and a symmetric eigensolve.
+  The relative error of the predicted peak must be at most 1e−8. The audit
+  also checks for useful moves if the path stops below both limits.
+* [refine.py](refine.py) replays every accepted boundary removal, including
+  the temporary deletion in each exchange. It checks locked cells, point
+  contacts, restraints and loads, solves each intermediate geometry and
+  requires a constant cell count after every completed exchange. The first
+  budget-feasible state, the start and the finish carry full solutions.
+  The audit does not enumerate rejected deletion sites or certify their order.
+
+Intermediate edits omit displacement vectors. The reported residuals and
+the independently reconstructed residuals must each stay within 1e−8.
+The search is local. These checks make no claim of global optimality.
+
+### Reading the paired studies
+
+[sweep.py](sweep.py) defines 27 single-load problems on a 30 × 10 grid.
+It crosses half-MBB, bridge and cantilever supports with budgets of 35%,
+40% and 45% and filter radii of 1.2, 1.5 and 1.8. Both runs verify the
+default threshold study with [cuts.py](cuts.py) and retain one row per input.
+
+* For additions, `delta_pct` is `100 × (finish / control − 1)` in peak
+  compliance. Negative values favor reinforcement. The median uses only
+  nonempty paths with an equal-material control. Cases with no recommended
+  cut, no edits or an incomplete control remain visible.
+* For refinement, a missing recommendation triggers a search from the
+  solvable cut with the fewest cells, taking the first on ties. `peak_drop_pct`
+  is `100 × (1 − finish / feasible)`. Positive values favor exchange. Both
+  endpoints have the same volume. The median includes unchanged verified
+  cases. Solver and audit errors remain in the output and cause a nonzero exit.
+
+### Timing the addition search
+
+Run `python3 -B scripts/benchmark.py` separately with a Native toolchain.
+The script compares the selected inverse update and a full factorization
+per trial in the same MoonBit executable. It checks the decisions and scores
+before reporting the median of six alternating pairs after warm-up. Timings
+include process startup, JSON I/O, the initial cut and the search. The fast
+path also rechecks accepted moves and computes the density-first control.
+Compilation, SIMP and Python verification are outside the clock. The ratio
+is specific to this fixture and machine.
