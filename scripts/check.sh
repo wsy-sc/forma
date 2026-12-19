@@ -35,9 +35,10 @@ if [[ "${1:-}" == "--full" || "${1:-}" == "--e2e" ]]; then
   "${PYTHON:-python3}" -B tests/refine.py _build/check/refine.json --svg _build/check/refine.svg --mutate
   "${PYTHON:-python3}" -B tests/sweep.py > _build/check/sweep-additions.json
   "${PYTHON:-python3}" -B tests/refine.py --matrix > _build/check/sweep-refine.json
+  "${PYTHON:-python3}" -B tests/holdout.py > _build/check/holdout.json
   python3 -c 'import json, sys
 for path in sys.argv[1:]:
-    print(path, json.load(open(path))["summary"])' _build/check/sweep-{additions,refine}.json
+    print(path, json.load(open(path))["summary"])' _build/check/sweep-{additions,refine}.json _build/check/holdout.json
   "${PYTHON:-python3}" -B tests/snapshot.py examples/two-loads.snapshot.json
   "${PYTHON:-python3}" -B tests/cuts.py _build/check/study.json --svg _build/check/study.svg --mutate
   "${PYTHON:-python3}" -B tests/cuts.py examples/two-loads.study.json --svg examples/two-loads.solid.svg
