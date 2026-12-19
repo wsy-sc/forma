@@ -118,15 +118,19 @@ function schedule() {
 }
 self.onmessage = async ({ data }) => {
   try {
-    if (['outline','study','solid'].includes(data.type)) {
+    if (['outline', 'study', 'solid'].includes(data.type)) {
       await loadEngine(false);
       if (api.beginOutline(data.nx, data.ny) < 0) throw Error('无效网格');
       data.density.forEach((v, i) => {
         if (api.setDensity(i, v) < 0) throw Error('无效密度');
       });
-      if(data.type==='study')fillProblem(data.model);
-      const len = data.type==='study'?checked(api.buildStudy(data.iteration)):
-        data.type==='solid'?checked(api.solidOutline()):api.extractOutline(0.5);
+      if (data.type === 'study') fillProblem(data.model);
+      const len =
+        data.type === 'study'
+          ? checked(api.buildStudy(data.iteration))
+          : data.type === 'solid'
+            ? checked(api.solidOutline())
+            : api.extractOutline(0.5);
       if (len < 0) throw Error('轮廓提取失败');
       const codes = new Uint16Array(len);
       for (let i = 0; i < len; i++) codes[i] = api.outlineUnit(i);

@@ -49,7 +49,7 @@
         </button>
         <nav id="downloads" hidden>
           <button id="json" data-i="code">项目文件 <small>JSON</small></button>
-          <button id="svg" data-i="motion">平滑轮廓草图 <small>SVG</small></button>
+          <button id="svg" data-i="motion">插值轮廓草图 <small>SVG</small></button>
           <button id="png" data-i="image">当前视图 <small>PNG</small></button>
           <button id="csv" data-i="table">迭代记录 <small>CSV</small></button>
           <button id="snapshot" data-i="layers">当前场数据 <small>JSON</small></button>
@@ -70,7 +70,12 @@
         </div>
         <div class="settings">
           <section>
-            <div class="row"><h2>边界条件</h2><button class="text" id="twoLoads" title="载入带孔、双载荷的 60 × 20 悬臂梁">双工况示例 ↗</button></div>
+            <div class="row">
+              <h2>边界条件</h2>
+              <button class="text" id="twoLoads" title="载入带孔、双载荷的 60 × 20 悬臂梁">
+                双工况示例 ↗
+              </button>
+            </div>
             <div class="choices" id="presets">
               <button data-id="1" title="左侧固支，右端加载">
                 <svg viewBox="0 0 54 36">
@@ -265,7 +270,10 @@
     </main>
     <dialog id="study" aria-labelledby="studyTitle">
       <div class="lab-head row">
-        <div><h1 id="studyTitle" data-i="solid">实体检验</h1><span id="studySource"></span></div>
+        <div>
+          <h1 id="studyTitle" data-i="solid">实体检验</h1>
+          <span id="studySource"></span>
+        </div>
         <button class="icon" id="closeStudy" data-i="close" aria-label="关闭实体检验"></button>
       </div>
       <div id="studyWait" role="status">正在移除空单元，逐个阈值重新求解…</div>
@@ -278,7 +286,11 @@
                   <button data-id="0">实体网格</button><button data-id="1">等效应力</button>
                   <button data-id="2">变形对照</button>
                 </div>
-                <select id="cutCase" aria-label="选择变形工况" hidden><option value="0">工况 A</option><option value="1">工况 B</option></select>
+                <select id="cutCase" aria-label="选择变形工况" hidden>
+                  <option value="0">工况 A</option>
+                  <option value="1">工况 B</option>
+                  <option value="2">最不利组合</option>
+                </select>
                 <span class="lab-pin" id="labPin"></span>
               </div>
               <canvas id="cutCanvas" aria-label="整格实体有限元模型及失效位置"></canvas>
@@ -286,21 +298,42 @@
             </div>
             <div class="lab-sweep">
               <div class="row">
-                <h2>切割阈值 <span>ρ ≥ <b id="cutLevel"></b></span></h2>
+                <h2>
+                  切割阈值 <span>ρ ≥ <b id="cutLevel"></b></span>
+                </h2>
                 <div class="lab-keys"><span>通过</span><span>超预算</span><span>失效</span></div>
               </div>
               <div id="cutBars" role="group" aria-label="各阈值的材料占比，按左右方向键切换"></div>
-              <div class="row cut-axis"><span id="axisStart"></span><span id="cutSummary"></span><span id="axisEnd"></span></div>
+              <div class="row cut-axis">
+                <span id="axisStart"></span><span id="cutSummary"></span><span id="axisEnd"></span>
+              </div>
             </div>
           </div>
           <div class="lab-detail">
-            <div class="row"><h2 id="verdict" role="status"></h2><span id="bestTag">推荐方案</span></div>
+            <div class="row">
+              <h2 id="verdict" role="status"></h2>
+              <span id="bestTag">推荐方案</span>
+            </div>
             <p id="cutReason"></p>
             <section class="cut-stats">
-              <div><h3>实体材料占比</h3><b id="cutVol"></b><small id="cutLimit"></small></div>
-              <div><h3>柔顺度</h3><b id="cutC"></b><small id="cutFrom"></small></div>
-              <div><h3>最大平衡残差</h3><b id="cutR"></b><small>验收上限 10<sup>-8</sup></small></div>
+              <div>
+                <h3>实体材料占比</h3>
+                <b id="cutVol"></b><small id="cutLimit"></small>
+              </div>
+              <div>
+                <h3>加权柔顺度</h3>
+                <b id="cutC"></b><small id="cutFrom"></small>
+              </div>
+              <div>
+                <h3>最大平衡残差</h3>
+                <b id="cutR"></b><small>验收上限 10<sup>-8</sup></small>
+              </div>
             </section>
+            <button id="worst" title="在 a² + b² = 1 的所有组合中最大化柔顺度，点击查看该组合的变形">
+              <span class="row"><span>最不利组合</span><strong id="worstC"></strong></span>
+              <span class="row"><span id="coeff"></span><span>变形 ↗</span></span>
+              <span>系数约束　a² + b² = 1</span>
+            </button>
             <div class="cut-shortcuts">
               <button id="atHalf" class="outline">阈值 0.50</button>
               <button id="atFault" class="outline">查看失效</button>
@@ -310,8 +343,10 @@
         </div>
         <div class="row lab-export">
           <p>只保留完整单元。推荐满足预算且柔顺度最低的已验算样本。检验限于二维线弹性模型。</p>
-          <div><button id="cutJSON" data-i="download" class="outline">检验报告 JSON</button>
-          <button id="cutSVG" data-i="download" class="dark">实体 SVG</button></div>
+          <div>
+            <button id="cutJSON" data-i="download" class="outline">检验报告 JSON</button>
+            <button id="cutSVG" data-i="download" class="dark">实体 SVG</button>
+          </div>
         </div>
       </div>
     </dialog>
@@ -360,7 +395,14 @@
       <h3>04　复算与导出</h3>
       <p>
         导出项目可恢复设计并重新求解。场数据包含当前帧的物理密度、等效应力、节点位移与各工况柔顺度。三种视图均可保存为图片。SVG
-        直接从单元密度提取 0.5 轮廓，采用线性边插值，与画布的平滑预览会略有不同。平滑轮廓仅供参考。点击「实体检验」可在不同阈值下移除空单元，重新计算实体网格，并导出与受检网格逐格一致的 SVG。
+        直接从单元密度提取 0.5
+        轮廓，采用线性边插值，与画布的平滑预览会略有不同。插值轮廓仅供参考。点击「实体检验」可在不同阈值下移除空单元，重新计算实体网格，并导出与受检网格逐格一致的
+        SVG。
+      </p>
+      <h3>05　最不利载荷</h3>
+      <p>
+        双工况实体可在变形对照里选择最不利组合。引擎对 aA + bB 在 a² + b² = 1 下求最大柔顺度。A、B
+        是输入的原始载荷，系数可以为负。该值与优化使用的加权平均分开显示。相反方向的整体组合给出同一柔顺度。
       </p>
       <p class="note">
         二维线弹性平面应力模型，使用归一化单位。单元边长、厚度与实体弹性模量均为 1，泊松比为

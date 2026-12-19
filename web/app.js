@@ -177,9 +177,9 @@ function sync() {
 }
 function engineering(x) {
   if (!Number.isFinite(x)) return '—';
-  if(x===0)return '0';
+  if (x === 0) return '0';
   const [n, e] = x.toExponential(2).split('e');
-  return n+' × 10<sup>'+Number(e)+'</sup>';
+  return n + ' × 10<sup>' + Number(e) + '</sup>';
 }
 function trend() {
   if (!frames.length) {
