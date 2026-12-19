@@ -1,5 +1,7 @@
 # wsy-sc/forma
 
+[Interactive workbench](https://wsy-sc.github.io/forma/) · [Source and examples](https://github.com/wsy-sc/forma) · [Validation](https://github.com/wsy-sc/forma/blob/main/docs/REINFORCE.md)
+
 A zero-dependency MoonBit library for 2D plane-stress topology optimization. Use Native, Wasm-GC or JS. No foreign solver, package registry download, browser or service is needed to run the library with an installed MoonBit toolchain.
 
 ## Start a design

@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-TOP = ("LICENSE", "THIRD_PARTY_NOTICES", ".moonignore", "CORE.md", "moon.pkg", "moon.mod",
+TOP = (".github/workflows/verify.yml", "LICENSE", "THIRD_PARTY_NOTICES", ".moonignore", "CORE.md", "moon.pkg", "moon.mod",
        "pkg.generated.mbti", "README.md", ".gitignore", "Forma.html")
 DIRS = ("cmd", "contour", "design", "docs", "examples", "fem", "scripts", "tests", "third_party", "web")
 DEST = "Forma-source.zip"

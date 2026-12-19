@@ -10,7 +10,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE = "wsy-sc/forma"
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 ARCHIVE = ROOT / "_build" / "publish" / f"{MODULE.replace('/', '-')}-{VERSION}.zip"
 PACKAGES = ("", "design", "fem", "contour")
 INTERFACE = "pkg.generated.mbti"
@@ -129,6 +129,7 @@ def main():
             f"expected version {VERSION}")
     require(not re.search(r"(?m)^\s*(?:import|deps)\b", manifest),
             "module must have no third-party dependencies")
+    require('repository = "https://github.com/wsy-sc/forma"' in manifest, "incorrect repository")
     expected = expected_files()
     moon(ROOT, "package")
     require(ARCHIVE.is_file() and not ARCHIVE.is_symlink(), f"missing archive {ARCHIVE.name}")
