@@ -28,8 +28,8 @@ const request = {
 };
 const decode = (codes) => new TextDecoder('utf-16le', { fatal: true }).decode(codes);
 
-function cli(mode) {
-  return execFileSync(bin, [mode, JSON.stringify(p)], {
+function cli(mode, input = p) {
+  return execFileSync(bin, [mode, JSON.stringify(input)], {
     encoding: 'utf8',
     maxBuffer: 32 * 1024 * 1024,
   });
@@ -121,6 +121,8 @@ test('Native and both worker targets agree on the complete gain fields, decision
     svg = cli('reinforced-svg');
   const reference = JSON.parse(report);
   const solid = verify(reference);
+  compare(reference, JSON.parse(readFileSync('examples/reinforce.json')));
+  assert.equal(svg.trim(), readFileSync('examples/reinforce.svg', 'utf8').trim());
   assert.match(svg, /^<svg [^>]*viewBox="0 0 60 20">/);
   for (const useJS of [false, true]) {
     const out = await dispatch(request, useJS);
@@ -268,4 +270,47 @@ test('fixed-volume refinement agrees across Native and both workers, including t
   mkdirSync('_build/check', { recursive: true });
   writeFileSync('_build/check/refine.json', report);
   writeFileSync('_build/check/refine.svg', svg);
+});
+
+test('the distributed cantilever repairs an over-budget cut identically on three targets', async () => {
+  const model = JSON.parse(readFileSync('examples/repair.json'));
+  const { nx, ny } = model;
+  const ref = JSON.parse(cli('refine', model));
+  compare(ref, JSON.parse(readFileSync('examples/repair-result.json')));
+  const svg = cli('refined-svg', model).trim();
+  assert.equal(svg, readFileSync('examples/repair.svg', 'utf8').trim());
+  assert.equal(ref.initial.filter(Boolean).length, 164);
+  assert.equal(ref.removed.length, 44);
+  assert.equal(ref.swaps.length, 6);
+  const solid = ref.initial.slice();
+  for (const i of ref.removed) {
+    assert.ok(solid[i]);
+    solid[i] = false;
+  }
+  for (const m of ref.swaps) {
+    assert.ok(solid[m.out_cell] && !solid[m.in_cell]);
+    solid[m.out_cell] = false;
+    solid[m.in_cell] = true;
+  }
+  assert.equal(solid.filter(Boolean).length, 120);
+  for (const useJS of [false, true]) {
+    const out = await dispatch(
+      {
+        type: 'refine',
+        model,
+        nx,
+        ny,
+        density: Float64Array.from(ref.density),
+        threshold: ref.threshold,
+        iteration: ref.source_iteration,
+        limit: 6,
+      },
+      useJS,
+    );
+    assert.equal(out.type, 'refine', out.message);
+    compare(JSON.parse(decode(out.codes)), ref);
+    const shape = await dispatch({ type: 'solid', nx, ny, density: solid }, useJS);
+    assert.equal(shape.type, 'solid', shape.message);
+    assert.equal(decode(shape.codes), svg);
+  }
 });

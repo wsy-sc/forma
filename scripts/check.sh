@@ -33,6 +33,7 @@ if [[ "${1:-}" == "--full" || "${1:-}" == "--e2e" ]]; then
   "${PYTHON:-python3}" -B tests/audit.py "${traces[@]}"
   "${PYTHON:-python3}" -B tests/reinforce.py _build/check/reinforce.json --svg _build/check/reinforce.svg --exhaustive --mutate
   "${PYTHON:-python3}" -B tests/refine.py _build/check/refine.json --svg _build/check/refine.svg --mutate
+  "${PYTHON:-python3}" -B tests/refine.py examples/repair-result.json --svg examples/repair.svg --mutate
   "${PYTHON:-python3}" -B tests/sweep.py > _build/check/sweep-additions.json
   "${PYTHON:-python3}" -B tests/refine.py --matrix > _build/check/sweep-refine.json
   "${PYTHON:-python3}" -B tests/holdout.py > _build/check/holdout.json
