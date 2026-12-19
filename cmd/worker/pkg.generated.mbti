@@ -6,6 +6,8 @@ pub fn add_case(Double) -> Int32
 
 pub fn begin_outline(Int32, Int32) -> Int32
 
+pub fn build_mesh(Int32) -> Int32
+
 pub fn build_refinement(Int32, Double, Int32) -> Int32
 
 pub fn build_reinforcement(Int32, Double, Int32) -> Int32

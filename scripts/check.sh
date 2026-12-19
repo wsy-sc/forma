@@ -7,8 +7,10 @@ moon fmt --check
 for target in native wasm-gc js; do
   echo "== MoonBit $target =="
   moon check --target "$target" --frozen --deny-warn
+  moon build --target "$target" --release --frozen --deny-warn
   moon test --target "$target" --release --frozen --deny-warn
 done
+moon run examples/quickstart --frozen --deny-warn
 bash scripts/build.sh
 for script in web/*.js tests/{bridge.mjs,study.mjs,reinforce.mjs,stress.mjs,browser.cjs}; do node --check "$script"; done
 node tests/bridge.mjs
@@ -27,6 +29,9 @@ python3 -B tests/strict.py _build/check/mbb.jsonl
 python3 -B tests/reject.py "${traces[@]}"
 python3 -B tests/server.py
 if [[ "${1:-}" == "--full" || "${1:-}" == "--e2e" ]]; then
+  for panel in single pair; do
+    "${PYTHON:-python3}" -B tests/mesh.py "_build/check/mesh-$panel.json" --mutate
+  done
   for preset in reference30 reference60; do
     moon run cmd/forma --target wasm-gc --release --frozen -- "$preset" > "_build/check/wasm-$preset.jsonl"
   done

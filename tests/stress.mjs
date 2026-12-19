@@ -143,3 +143,18 @@ test('eight distinct loads exercise the three-component stress reduction', async
       await send({ type: 'probe', a: 1, b: 0 }, 'error');
     });
 });
+
+test('fitted panels agree with Native for both Worker targets and reject malformed requests', async () => {
+  for (const [kind, panel] of ['single', 'pair'].entries()) {
+    const raw = execFileSync(bin, ['mesh', panel], { maxBuffer: 16 * 1024 * 1024 });
+    const report = JSON.parse(raw);
+    writeFileSync(directory + 'mesh-' + panel + '.json', raw);
+    const replay = execFileSync(bin, ['mesh', JSON.stringify(report.input)], { maxBuffer: 16 * 1024 * 1024 });
+    assert.ok(raw.equals(replay));
+    for (const useJS of [false, true])
+      await run(useJS, async (send) => {
+        compare(await send({ type: 'mesh', kind }), report);
+        for (const bad of [2, -1, 0.1, 2 ** 32]) await send({ type: 'mesh', kind: bad }, 'error');
+      });
+  }
+});

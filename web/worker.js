@@ -176,6 +176,10 @@ self.onmessage = async ({ data }) => {
       return sendReport('probe', checked(api.probeLoads(data.a, data.b)));
     }
     compassReady = false;
+    if (data.type === 'mesh') {
+      await loadEngine(data.useJS);
+      return sendReport('mesh', checked(api.buildMesh(checkedInteger(data.kind))));
+    }
     if (['outline', 'study', 'solid', 'reinforce', 'trial', 'refine', 'stress-map'].includes(data.type)) {
       await loadEngine(data.useJS);
       const len = buildReport(data);
