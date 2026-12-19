@@ -42,6 +42,44 @@ async function run() {
       const [result] = await Promise.all([page.waitForEvent('download'), click('#' + id)]);
       return fs.readFile(await result.path());
     }
+    async function meshTest() {
+      const before = await text('current');
+      await click('#openMesh');
+      await click('#closeMesh');
+      await click('#openMesh');
+      await click('#meshCases button:last-child');
+      assert.ok(await el('meshSave').isDisabled());
+      await el('meshBody').waitFor({ state: 'visible' });
+      assert.equal(await text('meshBefore'), '30.951');
+      await click('#meshCases button:first-child');
+      await el('meshBody').waitFor({ state: 'visible' });
+      assert.equal(await text('meshBefore'), '27.622');
+      assert.equal(await text('meshAfter'), '16.109');
+      assert.match(await text('meshSummary'), /33.32%.*12.28%/);
+      await screenshot('mesh-comparison');
+      await click('#meshLevels button:first-child');
+      assert.equal(await text('meshBefore'), '15.423');
+      await click('#meshZoom');
+      await click('#meshLevels button:nth-child(2)');
+      assert.equal(await text('meshAfter'), '14.346');
+      const [download] = await Promise.all([page.waitForEvent('download'), click('#meshSave')]);
+      if (capture) await download.saveAs(path.resolve(capture, 'mesh.json'));
+      await click('#meshZoom');
+      for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.waitForTimeout(120);
+        assert.ok(await el('meshLab').evaluate((x) => x.scrollWidth <= x.clientWidth));
+        const a = await el('meshA').boundingBox(), b = await el('meshB').boundingBox();
+        assert.ok(a.height > 95 && b.y > a.y + a.height);
+        await screenshot('mesh-' + width);
+      }
+      await page.keyboard.press('Escape');
+      await click('#mobileMesh');
+      await click('#closeMesh');
+      await page.setViewportSize({ width: 1440, height: 900 });
+      assert.equal(await text('current'), before);
+      console.log('PASS panel comparison, cancellation, level switch, compact layout and export');
+    }
     async function manualTest() {
       const current = await text('current');
       await click('#launchTrial');
@@ -308,6 +346,7 @@ async function run() {
       await text('residual'),
     );
     await screenshot('desktop');
+    await meshTest();
     await manualTest();
     await study();
     await verify();

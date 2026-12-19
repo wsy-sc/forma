@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="trial.css" />
     <link rel="stylesheet" href="refine.css" />
     <link rel="stylesheet" href="compass.css" />
+    <link rel="stylesheet" href="mesh.css" />
   </head>
   <body>
     <header>
@@ -27,6 +28,7 @@
       <span class="backend" title="模型只在本机计算"
         ><span class="dot"></span><span id="backend">加载引擎</span></span
       >
+      <button id="openMesh" class="try-it" data-i="grid">孔边验算</button>
       <button id="launchTrial" class="try-it" title="只加一格材料，你会把它放在哪里？" data-i="pointer">
         单格挑战
       </button>
@@ -61,6 +63,7 @@
       <aside>
         <div class="row side-title">
           <h1 data-i="settings">设计参数</h1>
+          <button class="text" id="mobileMesh" data-i="grid">孔边验算 ↗</button>
           <button
             class="icon"
             id="reset"
@@ -669,6 +672,52 @@
         10<sup>-8</sup>，迭代步数与收敛状态也要一致。这项检查用于验证跨端数值一致性。
       </p>
     </dialog>
+    <dialog id="meshLab" aria-labelledby="meshTitle">
+      <div class="lab-head row">
+        <div>
+          <h1 id="meshTitle" data-i="grid">孔边验算</h1>
+          <span>固定几何加密 · 等面积平滑重划网</span>
+        </div>
+        <button id="closeMesh" class="icon" data-i="close" aria-label="关闭孔边验算"></button>
+      </div>
+      <div class="mesh-tools">
+        <div class="mesh-options" id="meshCases" aria-label="独立算例">
+          <button aria-pressed="true">单孔梁</button><button>双孔梁</button>
+        </div>
+        <span>独立算例 2.5×1 · 左侧固支，右侧均布 ↓A、→B</span>
+        <button id="meshSave" class="outline" data-i="download" disabled>报告 JSON</button>
+      </div>
+      <p id="meshWait" role="status"></p>
+      <div id="meshBody" hidden>
+        <div class="mesh-tools">
+          <div class="mesh-options" id="meshLevels" aria-label="网格尺寸">
+            <button>40×16</button><button>80×32</button><button>160×64</button>
+          </div>
+          <label><input type="checkbox" id="meshZoom" checked /> 放大孔边</label>
+        </div>
+        <div class="mesh-grid">
+          <section>
+            <div class="row"><h2>阶梯实体</h2><strong id="meshBefore"></strong></div>
+            <canvas id="meshA" aria-label="阶梯孔边应力包络"></canvas>
+            <p id="meshInfoA"></p>
+          </section>
+          <section>
+            <div class="row"><h2>平滑重划网</h2><strong id="meshAfter"></strong></div>
+            <canvas id="meshB" aria-label="平滑孔边应力包络"></canvas>
+            <p id="meshInfoB"></p>
+          </section>
+        </div>
+        <div class="mesh-key">孔边峰值 · von Mises　0 <i></i> <span id="meshMax"></span>　◎ 峰值位置</div>
+        <div class="mesh-tables"></div>
+        <p id="meshSummary" aria-live="polite"></p>
+        <details>
+          <summary>查看载荷、采样口径和网格质量</summary>
+          <p>两组沿用相同外框。A、B 合力大小均为 1，首尾节点半权。在 a² + b² = 1 下分别求最大柔顺度与每段孔边中点的最大等效应力，二者的载荷方向可以不同。色标覆盖全部六次求解。</p>
+          <p id="meshChecks"></p>
+          <p>对每个孔拟合周期三次样条，按面积和形心校正多边形，再固定该边界加密。表内百分比相对上一档网格。凹角和折线转角可能导致应力集中，变化率不能当作真实误差界或安全结论。</p>
+        </details>
+      </div>
+    </dialog>
     <dialog id="help">
       <div class="row">
         <h1>使用指南</h1>
@@ -720,6 +769,8 @@
         a = cos θ、b = sin θ 改变载荷组合 aA + bB。角度描述两个载荷的系数，A、B 仍使用原有作用点和方向。
         点击实体格可查看该格最大等效应力及对应组合。「应力包络」展示各格分别能达到的峰值，峰值方向可以不同。
       </p>
+      <h3>10　孔边验算</h3>
+      <p>打开独立的单孔或双孔梁，切换三档网格。观察孔边中点的应力包络，并对照平滑重划网后的结果。下载报告可独立重建模型。此操作保留编辑区项目。</p>
       <p class="note">
         二维线弹性平面应力模型，使用归一化单位。单元边长、厚度与实体弹性模量均为 1，泊松比为
         0.3。仅用于算法研究和概念设计，不用于安全认证。
@@ -733,5 +784,6 @@
     <script src="trial.js"></script>
     <script src="refine.js"></script>
     <script src="compass.js"></script>
+    <script src="mesh.js"></script>
   </body>
 </html>
