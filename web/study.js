@@ -158,7 +158,7 @@
     $('bestTag').hidden = report.recommended !== i;
     put('cutLevel', pretty(c.threshold));
     put('cutVol', pct(c.cells / (p.nx * p.ny)));
-    put('cutLimit', `${c.cells} 格 / 预算 ${allowed} 格`);
+    put('cutLimit', `${c.cells} / 预算 ${allowed} 格`);
     put('cutC', s ? s.compliance.toFixed(3) : '—');
     put('cutFrom', `原密度场 ${report.source_compliance.toFixed(3)}`);
     $('cutR').innerHTML = s ? engineering(Math.max(s.residual, s.mixed_residual)) : '—';

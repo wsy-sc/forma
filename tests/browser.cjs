@@ -297,6 +297,11 @@ async function run() {
           await el('study').evaluate((el) => el.scrollWidth <= el.clientWidth),
           'study at ' + width,
         );
+        await click('#worst');
+        assert.ok(
+          await el('study').evaluate((el) => el.scrollWidth <= el.clientWidth),
+          'combined load at ' + width,
+        );
         await screenshot('study-' + width);
         await click('#closeStudy');
       }

@@ -507,12 +507,12 @@
     padding: 0 5px;
   }
 }
-\nsup {
+sup {
   font-size: 0.66em;
   line-height: 0;
   letter-spacing: 0;
 }
-\n #worst {
+#worst {
   width: 100%;
   height: auto;
   display: grid;
