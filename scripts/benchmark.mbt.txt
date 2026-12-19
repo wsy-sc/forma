@@ -1,0 +1,110 @@
+///|
+/// Compile as a standalone consumer of the public API, outside the package.
+#derive(FromJson)
+priv struct Input {
+  problem : @forma.Problem
+  density : FixedArray[Double]
+  threshold : Double
+  source_iteration : Int32
+}
+
+///|
+#derive(ToJson)
+priv struct Round {
+  cell : Int32
+  gains : FixedArray[Double]
+  peak : Double
+}
+
+///|
+fn run_fast(input : Input) -> Array[Round] {
+  let r = @forma.reinforce(
+    input.problem,
+    input.density,
+    input.threshold,
+    source_iteration=input.source_iteration,
+  ).unwrap()
+  r.steps.map(fn(s) { { cell: s.cell, gains: s.gains, peak: s.peak, } })
+}
+
+///|
+/// Recompute the full factor and solve both original load cases. Use the
+/// same Q4 integration, equilibrium tolerances and envelope as run_fast.
+fn direct_peak(p : @forma.Problem, solid : FixedArray[Bool]) -> Double {
+  let k = @fem.factor_solid(p.nx, p.ny, solid, p.fixed).unwrap()
+  let u = p.loads.map(fn(l) {
+    let s = k.solve(l.force).unwrap()
+    @forma.check_equilibrium(s).unwrap()
+    s.displacement
+  })
+  @forma.envelope(p.loads, u).unwrap().compliance
+}
+
+///|
+/// The initial checked cut in this specific example is one edge-connected
+/// body. Every edge addition preserves that property. No point-contact
+/// filter is needed and factor_solid rejects any unexpected degeneracy.
+fn run_direct(input : Input) -> Array[Round] {
+  let p = input.problem
+  let r = @forma.study(
+    p,
+    input.density,
+    source_iteration=input.source_iteration,
+    thresholds=[input.threshold],
+  ).unwrap()
+  let cut = r.cuts[0]
+  let solid = cut.solid.copy()
+  let mut peak = cut.result.unwrap().envelope.compliance
+  let w = p.nx
+  let n = solid.length()
+  let count = (p.budget * n.to_double() + 1.0e-9).to_int() - cut.cells
+  let path = []
+  for _ in 0..<count.min(32) {
+    let gains = FixedArray::make(n, -1.0)
+    let mut best = 0.0
+    for i in 0..<n {
+      if solid[i] || p.mask[i] != 0 {
+        continue
+      }
+      if (i >= w && solid[i - w]) ||
+        (i + w < n && solid[i + w]) ||
+        (i % w != 0 && solid[i - 1]) ||
+        (i % w + 1 < w && solid[i + 1]) {
+        solid[i] = true
+        let trial = direct_peak(p, solid)
+        solid[i] = false
+        gains[i] = (peak - trial).max(0.0)
+        best = best.max(gains[i])
+      }
+    }
+    let mut cell = -1
+    let tol = peak * 1.0e-10
+    for i, gain in gains {
+      if gain > tol && gain >= best - tol {
+        cell = i
+        break
+      }
+    }
+    if cell < 0 {
+      break
+    }
+    solid[cell] = true
+    peak -= gains[cell]
+    path.push({ cell, gains, peak, })
+  }
+  path
+}
+
+///|
+fn main {
+  let args = @env.args()
+  let input : Input = @json.from_json(@json.parse(args[args.length() - 1])) catch {
+    _ => abort("bad benchmark input")
+  }
+  let path = match args[args.length() - 2] {
+    "direct" => run_direct(input)
+    "fast" => run_fast(input)
+    _ => abort("unknown benchmark mode")
+  }
+  println(@json.to_json(path).stringify())
+}
