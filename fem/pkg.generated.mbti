@@ -8,6 +8,8 @@ pub fn audit_solid(Int32, Int32, FixedArray[Bool], FixedArray[Bool], FixedArray[
 
 pub fn factor(Int32, Int32, FixedArray[Double], FixedArray[Bool]) -> Result[Factor, String]
 
+pub fn factor_panel(Int32, Int32, FixedArray[Bool], FixedArray[Double], roller? : Bool) -> Result[Panel, String]
+
 pub fn factor_solid(Int32, Int32, FixedArray[Bool], FixedArray[Bool]) -> Result[Factor, String]
 
 pub fn point_contacts(Int32, Int32, FixedArray[Bool]) -> Result[Array[Int32], String]
@@ -19,6 +21,10 @@ type Factor
 pub fn Factor::addition_gains(Self, FixedArray[Bool], Array[FixedArray[Double]]) -> Result[FixedArray[FixedArray[Double]?], String]
 pub fn Factor::solve(Self, FixedArray[Double]) -> Result[Solution, String]
 pub fn Factor::solve_tensor(Self, FixedArray[Double]) -> Result[(Solution, FixedArray[Double]), String]
+
+type Panel
+pub fn Panel::geometry(Self) -> (Double, Double)
+pub fn Panel::solve_tensor(Self, FixedArray[Double]) -> Result[(Solution, FixedArray[Double]), String]
 
 pub struct Solution {
   displacement : FixedArray[Double]
