@@ -135,7 +135,9 @@ function buildReport(data) {
   if (density?.length !== nx * ny) throw Error('密度与网格尺寸不一致');
   for (let i = 0; i < density.length; i++) {
     const v =
-      (type === 'solid' || type === 'trial') && typeof density[i] === 'boolean' ? +density[i] : density[i];
+      (type === 'solid' || type === 'trial' || type === 'stress-map') && typeof density[i] === 'boolean'
+        ? +density[i]
+        : density[i];
     if (!Number.isFinite(v) || api.setDensity(i, v) < 0) throw Error('无效密度');
   }
   if (type === 'solid') return checked(api.solidOutline());
@@ -144,6 +146,7 @@ function buildReport(data) {
   if (p?.nx !== nx || p?.ny !== ny) throw Error('模型与网格尺寸不一致');
   fillProblem(p);
   if (type === 'trial') return checked(api.solveSolid());
+  if (type === 'stress-map') return checked(api.buildStressMap());
   const iteration = checkedInteger(data.iteration);
   if (type === 'study') return checked(api.buildStudy(iteration));
   if (!Number.isFinite(data.threshold)) throw Error('无效阈值');
@@ -159,16 +162,26 @@ function buildReport(data) {
   const limit = checkedInteger(data.limit === undefined ? 32 : data.limit);
   return checked(api.buildReinforcement(iteration, data.threshold, limit));
 }
+function sendReport(type, len) {
+  const codes = new Uint16Array(len);
+  for (let i = 0; i < len; i++) codes[i] = api.outlineUnit(i);
+  postMessage({ type, codes }, [codes.buffer]);
+}
+let compassReady = false;
 self.onmessage = async ({ data }) => {
   try {
-    if (['outline', 'study', 'solid', 'reinforce', 'trial', 'refine'].includes(data.type)) {
+    if (data.type === 'probe') {
+      if (!compassReady || !Number.isFinite(data.a) || !Number.isFinite(data.b))
+        throw Error('载荷基底尚未就绪或系数无效');
+      return sendReport('probe', checked(api.probeLoads(data.a, data.b)));
+    }
+    compassReady = false;
+    if (['outline', 'study', 'solid', 'reinforce', 'trial', 'refine', 'stress-map'].includes(data.type)) {
       await loadEngine(data.useJS);
       const len = buildReport(data);
       if (len < 0) throw Error('轮廓提取失败');
-      const codes = new Uint16Array(len);
-      for (let i = 0; i < len; i++) codes[i] = api.outlineUnit(i);
-      postMessage({ type: data.type, codes }, [codes.buffer]);
-      return;
+      compassReady = data.type === 'stress-map';
+      return sendReport(data.type, len);
     }
     if (data.type === 'start') {
       const backend = await loadEngine(data.useJS);

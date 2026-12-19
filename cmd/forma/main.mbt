@@ -39,6 +39,20 @@ fn print_batch(
     return
   }
   let cut = report.cuts[seed]
+  if action == "stress-map" {
+    let space = match @topopt.load_space(p, cut.solid) {
+      Err(e) => {
+        fail(e)
+        return
+      }
+      Ok(v) => v
+    }
+    match space.stress_map() {
+      Err(e) => fail(e)
+      Ok(map) => println(@json.to_json(map).stringify())
+    }
+    return
+  }
   let solid = if refining {
     let path = match
       @topopt.refine(
@@ -103,6 +117,7 @@ fn main {
   let args = @env.args()
   let action = if args.length() >= 3 { args[args.length() - 2] } else { "" }
   let batch = action == "study" ||
+    action == "stress-map" ||
     action == "solid-svg" ||
     action == "reinforce" ||
     action == "reinforced-svg" ||
@@ -128,6 +143,9 @@ fn main {
       )
       println(
         "forma refined-svg <strict preset|Problem JSON> -> budget-feasible refined geometry",
+      )
+      println(
+        "forma stress-map <strict preset|Problem JSON> -> continuous stress envelope JSON",
       )
       println("forma study <strict preset|Problem JSON> -> binary audit JSON")
       println(

@@ -2,6 +2,7 @@
 /// Each Worker has its own instance. The integer API keeps all object graphs
 /// inside the MoonBit heap, independent of the host's GC implementation.
 priv struct State {
+  mut space : @forma.LoadSpace?
   mut problem : @forma.Problem?
   mut session : @forma.Session?
   mut frame : @forma.Frame?
@@ -9,7 +10,13 @@ priv struct State {
 }
 
 ///|
-let state : State = { problem: None, session: None, frame: None, error: "", }
+let state : State = {
+  space: None,
+  problem: None,
+  session: None,
+  frame: None,
+  error: "",
+}
 
 ///|
 fn reject(reason : String) -> Int32 {
@@ -28,6 +35,7 @@ pub fn init_problem(
   budget : Double,
   radius : Double,
 ) -> Int32 {
+  state.space = None
   outline.data = ""
   state.problem = None
   state.frame = None
@@ -51,6 +59,7 @@ pub fn init_problem(
 ///|
 #export_name("mask")
 pub fn set_mask(i : Int32, m : Int32) -> Int32 {
+  state.space = None
   guard state.problem is Some(p) else { return reject("missing input") }
   if i < 0 || i >= p.mask.length() || m < 0 || m > 2 {
     return reject("invalid mask")
@@ -62,6 +71,7 @@ pub fn set_mask(i : Int32, m : Int32) -> Int32 {
 ///|
 #export_name("fix")
 pub fn fix(i : Int32) -> Int32 {
+  state.space = None
   guard state.problem is Some(p) else { return reject("missing input") }
   if i < 0 || i >= p.fixed.length() {
     return reject("invalid support")
@@ -73,6 +83,7 @@ pub fn fix(i : Int32) -> Int32 {
 ///|
 #export_name("addCase")
 pub fn add_case(weight : Double) -> Int32 {
+  state.space = None
   guard state.problem is Some(p) else { return reject("missing input") }
   if p.loads.length() >= 8 {
     return reject("too many loads")
@@ -84,6 +95,7 @@ pub fn add_case(weight : Double) -> Int32 {
 ///|
 #export_name("force")
 pub fn force(i : Int32, value : Double) -> Int32 {
+  state.space = None
   guard state.problem is Some(p) else { return reject("missing input") }
   guard p.loads.last() is Some(load) else { return reject("no load case") }
   if i < 0 || i >= load.force.length() {

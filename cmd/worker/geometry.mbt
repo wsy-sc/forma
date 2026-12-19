@@ -14,6 +14,7 @@ let outline : Outline = { nx: 0, ny: 0, values: [], data: "", }
 ///|
 #export_name("beginOutline")
 pub fn begin_outline(nx : Int32, ny : Int32) -> Int32 {
+  state.space = None
   outline.data = ""
   outline.values = []
   if !@forma.valid_mesh(nx, ny) {
@@ -28,6 +29,7 @@ pub fn begin_outline(nx : Int32, ny : Int32) -> Int32 {
 ///|
 #export_name("setDensity")
 pub fn set_density(i : Int32, v : Double) -> Int32 {
+  state.space = None
   outline.data = ""
   if i < 0 ||
     i >= outline.values.length() ||
