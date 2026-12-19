@@ -51,3 +51,33 @@ The corner forces are derivatives of E × ce / 2. Accumulating them recovers the
 | residual | Relative norm of the free imbalance |
 
 For a fixed force vector the compliance derivative with respect to physical density is −3(1 − 10⁻⁹)ρ² × ce. A design-variable derivative additionally requires the adjoint of the density mapping, including passive regions.
+
+## Exact binary geometry
+
+Use `factor_solid` when checking a cut-out geometry. Each `true` cell represents a unit-modulus square. A `false` cell contributes exactly zero stiffness, energy and stress, even if all four corners also belong to retained cells. This is a separate analysis of the chosen grid geometry. The density optimizer continues to use SIMP and its positive modulus floor.
+
+Inputs and results retain the original row-major grid layout. A node with no retained incident cell is removed from the linear system. Its load and displacement must both be zero, and its result fields are zero. An unused support cannot stabilize any component.
+
+Each edge-connected body needs independent constraints against the two translations and one rotation. This check also covers unloaded islands. Components touching only at a corner are rejected, even when both have support. Separated, independently supported components are allowed. `audit_solid` repeats the geometry validation and evaluates the candidate field by closed-form integration.
+
+Use `point_contacts(nx, ny, solid)` to draw all point-only contacts even when the solver rejects a geometry. The result lists distinct node indices in ascending row-major order. Node `i` has coordinates `(i % (nx + 1), i / (nx + 1))` using integer division. An all-void mask has no contacts.
+
+```mbt check
+///|
+test "two-cell grid with one square cut away" {
+  let cells : FixedArray[Bool] = [true, false]
+  let fixed = FixedArray::make(12, false)
+  fixed[0] = true
+  fixed[1] = true
+  fixed[6] = true
+  let load = FixedArray::make(12, 0.0)
+  load[2] = 0.5
+  load[8] = 0.5
+  let factor = @fem.factor_solid(2, 1, cells, fixed).unwrap()
+  let s = factor.solve(load).unwrap()
+  assert_true((s.compliance - 1.0).abs() < 1.0e-12)
+  assert_true(s.stress[1] == 0.0 && s.ce[1] == 0.0)
+  let report = @fem.audit_solid(2, 1, cells, fixed, load, s.displacement).unwrap()
+  assert_true(report.residual < 1.0e-12)
+}
+```

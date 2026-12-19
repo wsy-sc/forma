@@ -27,7 +27,7 @@ fn numbering(
 /// Local and global node order can differ, so select by equation number.
 fn assemble(
   nx : Int32,
-  rho : FixedArray[Double],
+  modulus : FixedArray[Double],
   eq : FixedArray[Int32],
   count : Int32,
   stride : Int32,
@@ -37,9 +37,12 @@ fn assemble(
   let p = 2 * (nx + 1)
   let offsets : FixedArray[Int32] = [0, 1, 2, 3, p + 2, p + 3, p, p + 1]
   let rows = FixedArray::make(8, 0)
-  for e = 0; e < rho.length(); e = e + 1 {
+  for e = 0; e < modulus.length(); e = e + 1 {
     let top = 2 * (e + e / nx)
-    let young = stiffness(rho[e])
+    let young = modulus[e]
+    if young == 0.0 {
+      continue
+    }
     for j = 0; j < 8; j = j + 1 {
       rows[j] = eq[top + offsets[j]]
     }

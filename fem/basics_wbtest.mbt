@@ -49,3 +49,19 @@ test "short-side numbering bounds factor width for both orientations" {
     assert_true(system.band.length() == 14 * (fixed.length() - 3))
   }
 }
+
+///|
+test "a single interior square retains only its five unconstrained equations" {
+  let fixed = FixedArray::make(32, false)
+  for i in [10, 11, 18] {
+    fixed[i] = true
+  }
+  let solid = FixedArray::make(9, false)
+  solid[4] = true
+  let p = factor_solid(3, 3, solid, fixed).unwrap()
+  assert_true(p.stride == 5 && p.band.length() == 25)
+  for i, equation in p.eq {
+    let used = i == 12 || i == 13 || i == 19 || i == 20 || i == 21
+    assert_true((equation >= 0) == used)
+  }
+}

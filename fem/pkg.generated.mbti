@@ -4,7 +4,13 @@ package "wsy-sc/forma/fem"
 // Values
 pub fn audit(Int32, Int32, FixedArray[Double], FixedArray[Bool], FixedArray[Double], FixedArray[Double]) -> Result[Solution, String]
 
+pub fn audit_solid(Int32, Int32, FixedArray[Bool], FixedArray[Bool], FixedArray[Double], FixedArray[Double]) -> Result[Solution, String]
+
 pub fn factor(Int32, Int32, FixedArray[Double], FixedArray[Bool]) -> Result[Factor, String]
+
+pub fn factor_solid(Int32, Int32, FixedArray[Bool], FixedArray[Bool]) -> Result[Factor, String]
+
+pub fn point_contacts(Int32, Int32, FixedArray[Bool]) -> Result[Array[Int32], String]
 
 // Errors
 

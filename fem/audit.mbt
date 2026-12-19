@@ -10,16 +10,25 @@ pub fn audit(
   force : FixedArray[Double],
   u : FixedArray[Double],
 ) -> Result[Solution, String] {
-  if validate_mesh(nx, ny, rho, fixed) is Some(reason) {
+  match simp_mesh(nx, ny, rho, fixed) {
+    Err(reason) => Err(reason)
+    Ok(mesh) => audit_mesh(mesh, force, u)
+  }
+}
+
+///|
+fn audit_mesh(
+  mesh : Mesh,
+  force : FixedArray[Double],
+  u : FixedArray[Double],
+) -> Result[Solution, String] {
+  if validate_load(mesh, force) is Some(reason) {
     return Err(reason)
   }
-  if validate_load(fixed, force) is Some(reason) {
-    return Err(reason)
-  }
-  if u.length() != fixed.length() {
+  if u.length() != mesh.fixed.length() {
     return Err("displacement dimensions do not match the grid")
   }
-  recover(nx, rho, fixed, force, u.copy())
+  recover(mesh, force, u.copy())
 }
 
 ///|
@@ -29,12 +38,12 @@ pub fn audit(
 /// term averages to zero and its squared derivatives integrate to h²/12.
 /// Differentiating the resulting energy gives the four corner forces.
 fn recover(
-  nx : Int32,
-  rho : FixedArray[Double],
-  fixed : FixedArray[Bool],
+  mesh : Mesh,
   force : FixedArray[Double],
   u : FixedArray[Double],
 ) -> Result[Solution, String] {
+  let nx = mesh.nx
+  let fixed = mesh.fixed
   let residual_force = FixedArray::make(u.length(), 0.0)
   let mut work = 0.0
   let mut peak = 0.0
@@ -50,13 +59,17 @@ fn recover(
     }
     work += force[i] * u[i]
   }
-  let ce = FixedArray::make(rho.length(), 0.0)
-  let stress = FixedArray::make(rho.length(), 0.0)
+  let ce = FixedArray::make(mesh.modulus.length(), 0.0)
+  let stress = FixedArray::make(mesh.modulus.length(), 0.0)
   let mut energy = 0.0
   let shear = 0.5 * (1.0 - NU)
   let scale = 1.0 / (1.0 - NU * NU)
   let bend = (1.0 + shear) / 12.0
-  for e = 0; e < rho.length(); e = e + 1 {
+  for e = 0; e < mesh.modulus.length(); e = e + 1 {
+    let modulus = mesh.modulus[e]
+    if modulus == 0.0 {
+      continue
+    }
     let a = 2 * (e + e / nx)
     let b = a + 2
     let d = a + 2 * (nx + 1)
@@ -80,7 +93,6 @@ fn recover(
     let xx = ex + NU * ey
     let yy = ey + NU * ex
     let xy = shear * g
-    let modulus = stiffness(rho[e])
     let k = modulus * scale
     ce[e] = scale * (xx * ex + yy * ey + xy * g + bend * (hx * hx + hy * hy))
     energy += modulus * ce[e]
