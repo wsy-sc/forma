@@ -13,6 +13,10 @@ pub fn envelope(Array[Load], Array[FixedArray[Double]]) -> Result[Envelope, Stri
 
 pub fn load_space(Problem, FixedArray[Bool]) -> Result[LoadSpace, String]
 
+pub fn mesh_study(PanelInput) -> Result[MeshStudy, String]
+
+pub fn panel_example(pair? : Bool) -> PanelInput
+
 pub fn preset(Int32, Int32, Int32, Double, Double) -> Result[Problem, String]
 
 pub fn refine(Problem, FixedArray[Double], Double, source_iteration? : Int32, limit? : Int32) -> Result[Refinement, String]
@@ -38,6 +42,15 @@ pub struct Addition {
   peak : Double
   compliance : Double
   residual : Double
+}
+
+#derive(@json.ToJson)
+pub struct Balance {
+  compliance : Double
+  energy : Double
+  residual : Double
+  reaction : FixedArray[Double]
+  moment : Double
 }
 
 #derive(@json.ToJson)
@@ -114,6 +127,40 @@ pub(all) struct Load {
 type LoadSpace
 pub fn LoadSpace::probe(Self, FixedArray[Double]) -> Result[Probe, String]
 pub fn LoadSpace::stress_map(Self) -> Result[StressMap, String]
+
+#derive(@json.ToJson)
+pub struct MeshLevel {
+  nx : Int32
+  ny : Int32
+  xy : FixedArray[Double]
+  area : Double
+  quality : Double
+  checks : Array[Balance]
+  displacement : Array[FixedArray[Double]]
+  envelope : Envelope
+  edges : Array[Int32]
+  rim : FixedArray[Double]
+  peak : Double
+  critical : Int32
+  direction : FixedArray[Double]
+  center : FixedArray[Double]
+  change : FixedArray[Double]?
+}
+
+#derive(@json.ToJson)
+pub struct MeshStudy {
+  input : PanelInput
+  stepped : Array[MeshLevel]
+  fitted : Array[MeshLevel]
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct PanelInput {
+  nx : Int32
+  ny : Int32
+  solid : FixedArray[Bool]
+  levels : Int32
+}
 
 #derive(@json.ToJson)
 pub struct Probe {

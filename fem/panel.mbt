@@ -294,3 +294,42 @@ pub fn Panel::solve_tensor(
     ),
   )
 }
+
+///|
+/// One-sided tensors evaluated at edge midpoints. Edge 4e + k denotes
+/// top, right, bottom, left for k = 0, 1, 2, 3 of solid element e.
+pub fn Panel::edge_tensors(
+  self : Panel,
+  u : FixedArray[Double],
+  edges : Array[Int32],
+) -> Result[FixedArray[Double], String] {
+  if u.length() != self.xy.length() {
+    return Err("wrong panel displacement length")
+  }
+  let g = FixedArray::make(8, 0.0)
+  let result = FixedArray::make(3 * edges.length(), 0.0)
+  for i, edge in edges {
+    let e = edge / 4
+    if edge < 0 ||
+      e >= self.mesh.modulus.length() ||
+      self.mesh.modulus[e] == 0.0 {
+      return Err("invalid panel edge")
+    }
+    let (s, t) = match edge % 4 {
+      0 => (0.5, 0.0)
+      1 => (1.0, 0.5)
+      2 => (0.5, 1.0)
+      _ => (0.0, 0.5)
+    }
+    let nodes = corners(self.mesh.nx, e)
+    ignore(gradients(self.xy, nodes, s, t, g))
+    let (x, y, z) = panel_stress(nodes, g, u)
+    if !x.is_finite() || !y.is_finite() || !z.is_finite() {
+      return Err("nonfinite edge stress")
+    }
+    result[3 * i] = x
+    result[3 * i + 1] = y
+    result[3 * i + 2] = z
+  }
+  Ok(result)
+}

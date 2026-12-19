@@ -23,6 +23,7 @@ pub fn Factor::solve(Self, FixedArray[Double]) -> Result[Solution, String]
 pub fn Factor::solve_tensor(Self, FixedArray[Double]) -> Result[(Solution, FixedArray[Double]), String]
 
 type Panel
+pub fn Panel::edge_tensors(Self, FixedArray[Double], Array[Int32]) -> Result[FixedArray[Double], String]
 pub fn Panel::geometry(Self) -> (Double, Double)
 pub fn Panel::solve_tensor(Self, FixedArray[Double]) -> Result[(Solution, FixedArray[Double]), String]
 

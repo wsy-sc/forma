@@ -124,6 +124,24 @@ fn main {
     action == "refine" ||
     action == "refined-svg"
   let mode = if args.length() > 1 { args[args.length() - 1] } else { "--help" }
+  if action == "mesh" {
+    let plate : @topopt.PanelInput = match mode {
+      "single" => @topopt.panel_example()
+      "pair" => @topopt.panel_example(pair=true)
+      s =>
+        @json.from_json(@json.parse(s, reject_duplicate_keys=true)) catch {
+          _ => {
+            fail("expected single, pair or PanelInput JSON")
+            return
+          }
+        }
+    }
+    match @topopt.mesh_study(plate) {
+      Err(e) => fail(e)
+      Ok(v) => println(@json.to_json(v).stringify())
+    }
+    return
+  }
   let reference = mode == "reference30" || mode == "reference60"
   if batch && reference {
     fail("studies require a strict preset or problem")
@@ -146,6 +164,9 @@ fn main {
       )
       println(
         "forma stress-map <strict preset|Problem JSON> -> continuous stress envelope JSON",
+      )
+      println(
+        "forma mesh <single|pair|PanelInput JSON> -> fitted mesh comparison JSON",
       )
       println("forma study <strict preset|Problem JSON> -> binary audit JSON")
       println(
