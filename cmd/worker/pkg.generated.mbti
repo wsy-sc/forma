@@ -32,6 +32,8 @@ pub fn set_mask(Int32, Int32) -> Int32
 
 pub fn solid_outline() -> Int32
 
+pub fn solve_solid() -> Int32
+
 pub fn step() -> Int32
 
 // Errors

@@ -72,3 +72,31 @@ pub fn solid_outline() -> Int32 {
     }
   }
 }
+
+///|
+/// Direct analysis of a user edit. This entry point has no access to the
+/// gain field and accepts no displacement from the caller.
+#export_name("solveSolid")
+pub fn solve_solid() -> Int32 {
+  outline.data = ""
+  guard state.problem is Some(p) else { return reject("missing solid problem") }
+  if p.nx != outline.nx || p.ny != outline.ny {
+    return reject("solid mesh mismatch")
+  }
+  for v in outline.values {
+    if v != 0.0 && v != 1.0 {
+      return reject("expected binary geometry")
+    }
+  }
+  let solid = FixedArray::makei(outline.values.length(), fn(i) {
+    outline.values[i] == 1.0
+  })
+  match @forma.solve_solid(p, solid) {
+    Err(e) => reject(e)
+    Ok(v) => {
+      state.error = ""
+      outline.data = @json.to_json(v).stringify()
+      outline.data.length()
+    }
+  }
+}

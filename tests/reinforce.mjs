@@ -137,6 +137,13 @@ test('Native and both worker targets agree on the complete gain fields, decision
     );
     assert.deepEqual(r.baseline_cells, reference.baseline_cells);
     compare(r, reference);
+    const trial = await dispatch({type:'trial',nx,ny,model:p,density:solid},useJS);
+    assert.equal(trial.type, 'trial', trial.message);
+    compare(JSON.parse(decode(trial.codes)),reference.finish);
+    for (const wrong of [Array(nx*ny).fill(1), source.density, Array(nx*ny).fill(false)]) {
+      const rejected = await dispatch({type:'trial',nx,ny,model:p,density:wrong},useJS);
+      assert.equal(rejected.type,'error');
+    }
     const drawing = await dispatch({ type: 'solid', nx, ny, density: solid }, useJS);
     assert.equal(drawing.type, 'solid', drawing.message);
     assert.equal(decode(drawing.codes), svg.trim());

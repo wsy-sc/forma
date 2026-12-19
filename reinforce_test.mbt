@@ -87,3 +87,31 @@ test "reject over-budget, empty and untrusted source fields and invalid limits" 
   rho[1] = 0.0 / 0.0
   assert_true(@forma.reinforce(p, rho, 0.5) is Err(_))
 }
+
+///|
+test "a manual choice is re-solved from the new mask and checked against locks and budget" {
+  let (p, rho) = cantilever_strip()
+  let r = @forma.reinforce(p, rho, 0.7, limit=1).unwrap()
+  let step = r.steps[0]
+  let solid = r.initial.copy()
+  for i, gain in step.gains {
+    if gain < 0.0 {
+      continue
+    }
+    solid[i] = true
+    let trial = @forma.solve_solid(p, solid).unwrap()
+    assert_true(
+      ((r.start.envelope.compliance - gain) / trial.envelope.compliance - 1.0).abs() <
+      1.0e-9,
+    )
+    solid[i] = false
+  }
+  assert_true(@forma.solve_solid(p, []) is Err(_))
+  solid.fill(true)
+  assert_true(@forma.solve_solid(p, solid) is Err(_))
+  p.mask[0] = 1
+  assert_true(@forma.solve_solid(p, r.initial) is Err(_))
+  p.mask[0] = 0
+  p.mask[6] = 2
+  assert_true(@forma.solve_solid(p, r.initial) is Err(_))
+}

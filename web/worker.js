@@ -134,7 +134,7 @@ function buildReport(data) {
   if (api.beginOutline(checkedInteger(nx), checkedInteger(ny)) < 0) throw Error('无效网格');
   if (density?.length !== nx * ny) throw Error('密度与网格尺寸不一致');
   for (let i = 0; i < density.length; i++) {
-    const v = type === 'solid' && typeof density[i] === 'boolean' ? +density[i] : density[i];
+    const v = (type === 'solid' || type === 'trial') && typeof density[i] === 'boolean' ? +density[i] : density[i];
     if (!Number.isFinite(v) || api.setDensity(i, v) < 0) throw Error('无效密度');
   }
   if (type === 'solid') return checked(api.solidOutline());
@@ -142,6 +142,7 @@ function buildReport(data) {
   const p = data.model;
   if (p?.nx !== nx || p?.ny !== ny) throw Error('模型与网格尺寸不一致');
   fillProblem(p);
+  if (type === 'trial') return checked(api.solveSolid());
   const iteration = checkedInteger(data.iteration);
   if (type === 'study') return checked(api.buildStudy(iteration));
   if (!Number.isFinite(data.threshold)) throw Error('无效阈值');
@@ -150,7 +151,7 @@ function buildReport(data) {
 }
 self.onmessage = async ({ data }) => {
   try {
-    if (['outline', 'study', 'solid', 'reinforce'].includes(data.type)) {
+    if (['outline', 'study', 'solid', 'reinforce', 'trial'].includes(data.type)) {
       await loadEngine(data.useJS);
       const len = buildReport(data);
       if (len < 0) throw Error('轮廓提取失败');

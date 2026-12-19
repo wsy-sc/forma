@@ -113,6 +113,40 @@ fn evaluate_loads(
 }
 
 ///|
+/// Reassemble a user-proposed binary layout from scratch. Check its own
+/// supports, locks, material, forces and mixed-load equilibrium. There is
+/// no density interpolation, saved stiffness or assumed ranking.
+pub fn solve_solid(
+  p : Problem,
+  solid : FixedArray[Bool],
+) -> Result[CutSolution, String] {
+  let session = match start(p) {
+    Err(e) => return Err(e)
+    Ok(s) => s
+  }
+  let p = session.problem
+  if solid.length() != p.mask.length() {
+    return Err("invalid solid dimensions")
+  }
+  let mut count = 0
+  for i, full in solid {
+    if (full && p.mask[i] == 1) || (!full && p.mask[i] == 2) {
+      return Err("solid violates locked cells")
+    }
+    if full {
+      count += 1
+    }
+  }
+  if count.to_double() > p.budget * solid.length().to_double() + 1.0e-9 {
+    return Err("solid exceeds material budget")
+  }
+  match @fem.factor_solid(p.nx, p.ny, solid, p.fixed) {
+    Err(e) => Err(e)
+    Ok(f) => evaluate_loads(p, f, solid)
+  }
+}
+
+///|
 fn sample_cut(p : Problem, rho : FixedArray[Double], threshold : Double) -> Cut {
   let mut cells = 0
   let solid = FixedArray::makei(rho.length(), fn(i) {
