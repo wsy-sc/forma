@@ -1,6 +1,6 @@
 # wsy-sc/forma
 
-[Interactive workbench](https://wsy-sc.github.io/forma/) · [Source and examples](https://github.com/wsy-sc/forma) · [Validation](https://github.com/wsy-sc/forma/blob/main/docs/REINFORCE.md)
+[Source and examples](https://github.com/wsy-sc/forma) · [Offline workbench](https://github.com/wsy-sc/forma/blob/main/Forma.html) · [Validation](https://github.com/wsy-sc/forma/blob/main/docs/COMPASS.md)
 
 A zero-dependency MoonBit library for 2D plane-stress topology optimization. Use Native, Wasm-GC or JS. No foreign solver, package registry download, browser or service is needed to run the library with an installed MoonBit toolchain.
 
@@ -78,5 +78,24 @@ Call `@forma.refine(p, frame.density, cut.threshold, source_iteration=frame.iter
 `feasible` is the first result within budget. Up to six exchanges are then attempted by default. Set `limit=0` for repair alone or use a limit through 12. Every accepted exchange preserves the cell count, reduces worst compliance by more than 10⁻⁸ relatively and keeps the weighted objective within 10⁻⁸ relative tolerance of its previous value or better. An already feasible input never grows to fill unused budget in this mode.
 
 To reconstruct the final cells, copy `initial`, clear each index in `removed`, then replay `swaps` in order by clearing `out_cell` and setting `in_cell`. The pre-repair `start` may exceed budget. Both `feasible` and `finish` pass the material and mechanics checks. `finish.stress` is the cellwise maximum across individual load cases. `finish.mixed_displacement` uses the worst combination.
+
+## Which combination maximizes stress at a cell?
+
+`load_space` solves the binary structure once per input load using one shared factorization. The example combines two loads, obtains the continuous stress bound at every cell, then probes one direction. Valid input uses a unit vector of coefficients. The combined force must have a nonzero free component.
+
+~~~mbt
+let p = @forma.preset(1, 6, 3, 1.0, 1.0).unwrap()
+let b = FixedArray::make(p.fixed.length(), 0.0)
+b[7] = 1.0
+p.loads.push({ force: b, weight: 1.0 })
+let space = @forma.load_space(p, FixedArray::make(18, true)).unwrap()
+let report = space.stress_map().unwrap()
+let response = space.probe([0.6, -0.8]).unwrap()
+println(response.stress[report.critical_cell] <= report.critical_peak)
+~~~
+
+For `m` basis loads, read the maximizing coefficients of cell `e` from the `m` entries of `directions` starting at `e * m`. Zero-stress cells have zero entries. The largest stress at different cells generally occurs at different directions. The maximum of the individual cases in `base.stress` may underestimate `max_stress`. These values describe cell centers on this mesh only. They do not bound stress concentrations between centers.
+
+`probe` superposes the signed displacement fields and independently reintegrates element forces. It returns an error for a cancelled load or a failed equilibrium or energy check. Reuse the same space for other directions. Both exported reports and caller inputs are detached from the basis.
 
 Apache-2.0. See LICENSE and THIRD_PARTY_NOTICES.

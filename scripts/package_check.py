@@ -103,7 +103,7 @@ def check_examples(directory):
     """Run all documented snippets against the extracted public API."""
     readme = (directory / "CORE.md").read_text(encoding="utf-8")
     examples = re.findall(r"(?ms)^~~~mbt\n(.*?)^~~~$", readme)
-    require(len(examples) == 3, "expected three public API examples")
+    require(len(examples) == 4, "expected four public API examples")
     demo = directory / "usage"
     demo.mkdir()
     (demo / "moon.pkg").write_text(
@@ -111,13 +111,14 @@ def check_examples(directory):
     code = "\n".join("fn demo%d() -> Unit {\n%s}\n" % (i, snippet)
                      for i, snippet in enumerate(examples))
     (demo / "main.mbt").write_text(
-        code + "\nfn main {\n  demo0()\n  demo1()\n  demo2()\n}\n", encoding="utf-8")
+        code + "\nfn main {\n  demo0()\n  demo1()\n  demo2()\n  demo3()\n}\n", encoding="utf-8")
     run = subprocess.run(["moon", "run", "usage", "--target", "native", "--frozen",
                           "--release", "--deny-warn"], cwd=directory,
                          stdout=subprocess.PIPE, check=True, text=True)
-    require(len(run.stdout.splitlines()) > 1, "examples produced no trajectory")
-    require(run.stdout.splitlines()[-2] == "3", "expected three verified additions")
-    print("All three CORE.md examples ran against the extracted archive.")
+    require(len(run.stdout.splitlines()) >= 3, "examples produced no trajectory")
+    require(run.stdout.splitlines()[-3] == "3", "expected three verified additions")
+    require(run.stdout.splitlines()[-1] == "true", "expected a bounded load response")
+    print("All four CORE.md examples ran against the extracted archive.")
 
 
 def main():
