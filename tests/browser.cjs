@@ -34,13 +34,133 @@ async function run() {
       await page.waitForTimeout(150);
       await page.screenshot({
         path: path.resolve(capture, name + '.png'),
-        fullPage: !name.startsWith('study-'),
+        fullPage: !/^(study|trial|boost|refine)-/.test(name),
       });
     };
     async function download(id) {
       await click('#export');
       const [result] = await Promise.all([page.waitForEvent('download'), click('#' + id)]);
       return fs.readFile(await result.path());
+    }
+    async function manualTest() {
+      const current = await text('current');
+      await click('#launchTrial');
+      await click('#closeTrial');
+      await click('#launchTrial');
+      await el('trialBody').waitFor({ state: 'visible' });
+      assert.equal(await page.locator('#trialChoices option').count(), 201);
+      assert.equal(await text('trialBest'), '待揭晓');
+      await el('trialCanvas').focus();
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await el('trialChoices').inputValue(), '39');
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('Enter');
+      await el('trialProof').waitFor({ state: 'visible' });
+      assert.equal(await text('trialAfter'), '213.2099');
+      assert.match(await text('trialVerdict'), /25 \/ 201/);
+      await screenshot('trial-answer');
+      await el('trialChoices').selectOption('367');
+      await click('#trialEval');
+      await el('trialProof').waitFor({ state: 'visible' });
+      assert.match(await text('trialVerdict'), /命中/);
+      assert.equal(await text('trialBest'), await text('trialAfter'));
+      await click('#trialAgain');
+      assert.match(await text('trialPhase'), /第 2 \/ 17 步/);
+      assert.equal(await text('trialBest'), '待揭晓');
+      await click('#trialPath');
+      await el('boostBody').waitFor({ state: 'visible' });
+      assert.equal(await text('boostAfter'), '203.334');
+      await click('#closeBoost');
+      assert.equal(await text('current'), current);
+      assert.equal(await text('compliance'), '246.28');
+      console.log('PASS one-cell challenge, cancellation, keyboard, direct solve and isolated editor');
+    }
+    async function exploreBoost() {
+      await click('#runBoost');
+      await el('boostBody').waitFor({ state: 'visible' });
+      assert.equal(await text('boostBefore'), '213.483');
+      assert.equal(await text('boostAfter'), '203.334');
+      assert.equal(await text('boostControl'), '207.102');
+      assert.equal(await text('boostTries'), '3,394');
+      assert.equal(await text('boostUsed'), '480 / 480 格');
+      assert.equal(await text('boostStep'), '17 / 17');
+      await screenshot('boost-final');
+      await button('boostViews', 1);
+      assert.match(await text('boostLegend'), /收益/);
+      assert.match(await text('boostFocus'), /7, 6/);
+      await screenshot('boost-gains');
+      await click('#boostNext');
+      assert.equal(await text('boostStep'), '1 / 17');
+      await click('#boostTry');
+      await el('trialBody').waitFor({ state: 'visible' });
+      assert.match(await text('trialPhase'), /第 2 \/ 17/);
+      await click('#trialEval');
+      await el('trialProof').waitFor({ state: 'visible' });
+      await page.keyboard.press('Escape');
+      assert.equal(await el('trial').isVisible(), false);
+      assert.equal(await text('boostStep'), '1 / 17');
+      await button('boostViews', 2);
+      assert.match(await text('boostFocus'), /密度优先/);
+      await button('boostViews', 3);
+      assert.match(await text('boostLegend'), /位移/);
+      await screenshot('boost-mixed');
+      await click('#boostPlay');
+      await page.waitForFunction(
+        () =>
+          +document.querySelector('#boostRange').value > 0 &&
+          +document.querySelector('#boostRange').value < 17,
+      );
+      await click('#boostPlay');
+      await el('boostRange').press('End');
+      assert.equal(await text('boostStep'), '17 / 17');
+      for (const [id, name] of [
+        ['boostJSON', 'reinforce.json'],
+        ['boostSVG', 'reinforce.svg'],
+      ]) {
+        const [dl] = await Promise.all([page.waitForEvent('download'), click('#' + id)]);
+        const data = await fs.readFile(await dl.path());
+        if (id === 'boostJSON') assert.equal(JSON.parse(data).steps.length, 17);
+        else assert.match(data.toString(), /<path.*evenodd/);
+        if (capture) await fs.writeFile(path.join(capture, name), data);
+      }
+      await click('#closeBoost');
+      assert.equal(await text('cutLevel'), '0.65');
+      console.log('PASS reinforcement path, heatmap, same-material control, manual trial and exports');
+    }
+    const fetchFile = async (id) => {
+      const [dl] = await Promise.all([page.waitForEvent('download'), click('#' + id)]);
+      return fs.readFile(await dl.path());
+    };
+    async function exploreRefine(repair) {
+      const name = repair ? 'repair' : 'refine';
+      assert.equal(await text('refineAction'), repair ? '修复预算' : '等量优化');
+      await click('#runRefine');
+      await el('refineBody').waitFor({ state: 'visible' });
+      assert.equal(await text('refineFinal'), repair ? '261.477' : '210.887');
+      assert.equal(await text('refineUsed'), repair ? '120 / 120 格' : '463 / 480 格');
+      assert.match(await text('refineBadge'), repair ? /减去 44 格.*交换 6 次/ : /减去 0 格.*交换 6 次/);
+      assert.equal(await page.locator('#swapTrack button').count(), 7);
+      await screenshot('refine-' + (repair ? 'repair' : 'equal'));
+      await click('#swapTrack button:first-child');
+      assert.equal(await text('swapLabel'), '最不利柔顺度 ' + (repair ? '308.916' : '213.483'));
+      await button('refineViews', 2);
+      if (!repair) assert.match(await text('refineLegend'), /各工况最大/);
+      await button('refineViews', 3);
+      assert.match(await text('refineLegend'), /位移/);
+      if (!repair) assert.match(await text('refineLegend'), /最不利组合/);
+      await button('refineViews', 0);
+      await click('#swapTrack button:first-child');
+      // The exported geometry must still be the final design during replay.
+      const raw = await fetchFile('refineJSON'),
+        svg = await fetchFile('refineSVG');
+      assert.equal(JSON.parse(raw).swaps.length, 6);
+      assert.match(svg.toString(), /<path.*evenodd/);
+      if (capture) {
+        await fs.writeFile(path.join(capture, name + '.json'), raw);
+        await fs.writeFile(path.join(capture, name + '.svg'), svg);
+      }
+      await click('#closeRefine');
+      console.log('PASS ' + name + ', fixed volume, exchange playback, exports');
     }
     async function study(two = false) {
       const at = await text('current');
@@ -56,6 +176,7 @@ async function run() {
         await screenshot('study');
         await click('#atHalf');
         assert.equal(await text('verdict'), '材料超预算');
+        assert.equal(await el('runBoost').isDisabled(), true);
         assert.equal(await el('cutSVG').isDisabled(), true);
         await click('#atFault');
         assert.equal(await text('verdict'), '未通过检验');
@@ -64,10 +185,6 @@ async function run() {
         assert.equal(await el('cutSVG').isDisabled(), true);
         await screenshot('fault');
         await click('#atBest');
-        const fetchFile = async (id) => {
-          const [dl] = await Promise.all([page.waitForEvent('download'), click('#' + id)]);
-          return fs.readFile(await dl.path());
-        };
         const raw = await fetchFile('cutJSON'),
           svg = await fetchFile('cutSVG');
         const parsed = JSON.parse(raw);
@@ -88,24 +205,18 @@ async function run() {
         assert.equal(await el('cutCase').inputValue(), '2');
         assert.equal(await text('worstC'), '213.483');
         await screenshot('load-envelope');
+        await exploreBoost();
+        await exploreRefine(false);
       }
       await click('#closeStudy');
       assert.equal(await text('current'), at);
     }
     async function verify() {
       await click('#verify');
-      await page.waitForFunction(
-        () => document.querySelector('#auditState').textContent !== '正在逐帧复算',
-      );
+      await page.waitForFunction(() => document.querySelector('#auditState').textContent !== '正在逐帧复算');
       assert.equal(await text('auditState'), '逐帧复算通过');
       assert.ok((await text('pair')).includes(base === file ? 'JS' : 'Native'));
-      console.log(
-        'Replay',
-        await text('pair'),
-        await text('compared'),
-        await text('dc'),
-        await text('du'),
-      );
+      console.log('Replay', await text('pair'), await text('compared'), await text('dc'), await text('du'));
       await screenshot('verification');
       await click('#audit button');
     }
@@ -133,6 +244,7 @@ async function run() {
       await text('residual'),
     );
     await screenshot('desktop');
+    await manualTest();
     await study();
     await verify();
     if (base !== file) {
@@ -147,14 +259,12 @@ async function run() {
     await click('#back');
     await page.waitForFunction(
       () =>
-        +document.querySelector('#current').textContent ===
-        +document.querySelector('#total').textContent - 1,
+        +document.querySelector('#current').textContent === +document.querySelector('#total').textContent - 1,
     );
     assert.equal(+(await text('current')), +(await text('total')) - 1);
     await click('#next');
     await page.waitForFunction(
-      () =>
-        document.querySelector('#current').textContent === document.querySelector('#total').textContent,
+      () => document.querySelector('#current').textContent === document.querySelector('#total').textContent,
     );
     assert.equal(await text('current'), await text('total'));
     await click('#play');
@@ -196,10 +306,7 @@ async function run() {
     await settle();
     const box = await el('stage').boundingBox();
     const s = Math.min((box.width - 2 * Math.min(92, box.width * 0.085)) / 60, (box.height - 188) / 20);
-    const pt = (a, b) => [
-      box.x + box.width / 2 + s * (a - 30),
-      box.y + (box.height - 52) / 2 + s * (b - 10),
-    ];
+    const pt = (a, b) => [box.x + box.width / 2 + s * (a - 30), box.y + (box.height - 52) / 2 + s * (b - 10)];
     await page.mouse.move(...pt(60, 10));
     await page.mouse.down();
     await page.mouse.move(...pt(57, 15), { steps: 6 });
@@ -238,10 +345,7 @@ async function run() {
     assert.match(vector.toString(), /<svg[\s\S]+<path[\s\S]+<\/svg>/);
     if (capture) await fs.writeFile(path.join(capture, 'sample.svg'), vector);
     assert.ok((await download('png')).subarray(1, 4).toString() === 'PNG');
-    assert.equal(
-      (await download('csv')).toString().trim().split('\n').length,
-      +(await text('total')) + 1,
-    );
+    assert.equal((await download('csv')).toString().trim().split('\n').length, +(await text('total')) + 1);
     await click('#reset');
     await el('file').setInputFiles({ name: 'example.json', mimeType: 'application/json', buffer: json });
     await page.waitForFunction(() => !document.querySelector('#cases').hidden);
@@ -263,6 +367,18 @@ async function run() {
     await button('meshes', 30);
     await el('notice').waitFor({ state: 'visible' });
     assert.ok((await text('notice')).includes('断开'));
+    await click('#reset');
+    await settle();
+    await button('meshes', 30);
+    await settle();
+    await click('#openStudy');
+    await el('studyBody').waitFor({ state: 'visible' });
+    assert.equal(await text('verdict'), '材料超预算');
+    assert.equal(await el('cutSVG').isDisabled(), true);
+    assert.equal(await el('atBest').isDisabled(), true);
+    await exploreRefine(true);
+    assert.equal(await el('cutSVG').isDisabled(), true);
+    await click('#closeStudy');
     await click('#reset');
     await settle();
     await el('timeline').press('Home');
@@ -296,16 +412,33 @@ async function run() {
       if (width === 390 || width === 320) {
         await click('#openStudy');
         await el('studyBody').waitFor({ state: 'visible' });
-        assert.ok(
-          await el('study').evaluate((el) => el.scrollWidth <= el.clientWidth),
-          'study at ' + width,
-        );
+        assert.ok(await el('study').evaluate((el) => el.scrollWidth <= el.clientWidth), 'study at ' + width);
         await click('#worst');
         assert.ok(
           await el('study').evaluate((el) => el.scrollWidth <= el.clientWidth),
           'combined load at ' + width,
         );
         await screenshot('study-' + width);
+        await click('#runBoost');
+        await el('boostBody').waitFor({ state: 'visible' });
+        assert.ok(await el('boost').evaluate((el) => el.scrollWidth <= el.clientWidth), 'boost at ' + width);
+        await screenshot('boost-' + width);
+        await click('#boostTry');
+        await el('trialBody').waitFor({ state: 'visible' });
+        await click('#trialEval');
+        await el('trialProof').waitFor({ state: 'visible' });
+        assert.ok(await el('trial').evaluate((el) => el.scrollWidth <= el.clientWidth), 'trial at ' + width);
+        await screenshot('trial-' + width);
+        await click('#closeTrial');
+        await click('#closeBoost');
+        await click('#runRefine');
+        await el('refineBody').waitFor({ state: 'visible' });
+        assert.ok(
+          await el('refine').evaluate((el) => el.scrollWidth <= el.clientWidth),
+          'refine at ' + width,
+        );
+        await screenshot('refine-' + width);
+        await click('#closeRefine');
         await click('#closeStudy');
       }
     }

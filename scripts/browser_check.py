@@ -17,6 +17,10 @@ def run(*args, env):
 
 
 def verify_exports(folder, env):
+    run(sys.executable, "-B", "tests/refine.py", folder / "refine.json",
+        "--svg", folder / "refine.svg", "--mutate", env=env)
+    run(sys.executable, "-B", "tests/reinforce.py", folder / "reinforce.json",
+        "--svg", folder / "reinforce.svg", env=env)
     run(sys.executable, "-B", "tests/cuts.py", folder / "study.json",
         "--svg", folder / "study.svg", "--mutate", env=env)
 
@@ -30,6 +34,8 @@ def main():
         folder.mkdir(parents=True, exist_ok=True)
     run("node", "tests/browser.cjs", env={**env, "FORMA_CAPTURE": str(offline)})
     verify_exports(offline, env)
+    run(sys.executable, "-B", "tests/refine.py", offline / "repair.json",
+        "--svg", offline / "repair.svg", "--mutate", env=env)
     run(sys.executable, "-B", "tests/snapshot.py", offline / "browser-snapshot.json", env=env)
     with LocalServer(0) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -41,7 +47,7 @@ def main():
             server.shutdown()
             thread.join()
     verify_exports(served, env)
-    for name in ("study.svg", "study.json"):
+    for name in ("study.svg", "study.json", "reinforce.svg", "reinforce.json", "refine.svg", "refine.json"):
         if (offline/name).read_bytes() != (served/name).read_bytes():
             raise SystemExit(f"File and HTTP browser output differ for {name}")
     print("Offline and served exports agree byte for byte.")
