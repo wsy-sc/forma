@@ -13,6 +13,8 @@ pub fn envelope(Array[Load], Array[FixedArray[Double]]) -> Result[Envelope, Stri
 
 pub fn preset(Int32, Int32, Int32, Double, Double) -> Result[Problem, String]
 
+pub fn refine(Problem, FixedArray[Double], Double, source_iteration? : Int32, limit? : Int32) -> Result[Refinement, String]
+
 pub fn reinforce(Problem, FixedArray[Double], Double, source_iteration? : Int32, limit? : Int32) -> Result[Reinforcement, String]
 
 pub fn solve_solid(Problem, FixedArray[Bool]) -> Result[CutSolution, String]
@@ -69,6 +71,15 @@ pub struct Envelope {
 }
 
 #derive(@json.ToJson)
+pub struct Exchange {
+  out_cell : Int32
+  in_cell : Int32
+  peak : Double
+  compliance : Double
+  residual : Double
+}
+
+#derive(@json.ToJson)
 pub struct Frame {
   nx : Int32
   ny : Int32
@@ -107,6 +118,21 @@ pub(all) struct Problem {
   mask : FixedArray[Int32]
   fixed : FixedArray[Bool]
   loads : Array[Load]
+}
+
+#derive(@json.ToJson)
+pub struct Refinement {
+  problem : Problem
+  density : FixedArray[Double]
+  threshold : Double
+  source_iteration : Int32
+  limit : Int32
+  initial : FixedArray[Bool]
+  start : CutSolution
+  removed : Array[Int32]
+  feasible : CutSolution
+  swaps : Array[Exchange]
+  finish : CutSolution
 }
 
 #derive(@json.ToJson)

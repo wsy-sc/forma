@@ -69,4 +69,12 @@ println(checked.envelope.compliance)
 
 The lower-level `@fem.Factor::addition_gains` requires a binary factor, original supports and already verified load-case displacements. It returns row-major matrices of compliance reductions for individual additions. Masks and material budgets are applied in the higher-level API.
 
+## Repair a cut or redistribute a fixed amount of material
+
+Call `@forma.refine(p, frame.density, cut.threshold, source_iteration=frame.iteration)` on a mechanically solvable cut. A cut exceeding the budget can serve as the seed. The search removes at most 128 editable boundary cells, one at a time, using energy in the current worst load direction to order trials. If no checked deletion is found within the search limits it returns `Err`. This does not establish infeasibility.
+
+`feasible` is the first result within budget. Up to six exchanges are then attempted by default. Set `limit=0` for repair alone or use a limit through 12. Every accepted exchange preserves the cell count, reduces worst compliance by more than 10⁻⁸ relatively and keeps the weighted objective within 10⁻⁸ relative tolerance of its previous value or better. An already feasible input never grows to fill unused budget in this mode.
+
+To reconstruct the final cells, copy `initial`, clear each index in `removed`, then replay `swaps` in order by clearing `out_cell` and setting `in_cell`. The pre-repair `start` may exceed budget. Both `feasible` and `finish` pass the material and mechanics checks. `finish.stress` is the cellwise maximum across individual load cases. `finish.mixed_displacement` uses the worst combination.
+
 Apache-2.0. See LICENSE and THIRD_PARTY_NOTICES.
