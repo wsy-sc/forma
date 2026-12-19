@@ -260,6 +260,21 @@ default threshold study with [cuts.py](cuts.py) and retain one row per input.
   endpoints have the same volume. The median includes unchanged verified
   cases. Solver and audit errors remain in the output and cause a nonzero exit.
 
+### Frozen two-load cases
+
+The 27 single-load cases were used during development. Commit `ad9004f`
+fixed a separate set of 24 two-load cases and the evaluation rules before
+the first solve. [holdout.py](holdout.py) crosses two grids, three supports,
+two budgets and the presence or absence of a central void. It uses the default
+CLI path with six exchanges at most. A run retains failures and unchanged cases.
+The median is over verified cases including zeros. Review the failure counts
+alongside the median. Compare with the [first run](../docs/holdout.json).
+
+~~~sh
+python3 -B tests/holdout.py --inputs | sha256sum
+OPENBLAS_NUM_THREADS=1 python3 -B tests/holdout.py > _build/check/holdout.json
+~~~
+
 ### Timing the addition search
 
 Run `python3 -B scripts/benchmark.py` separately with a Native toolchain.

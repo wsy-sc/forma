@@ -1,10 +1,35 @@
-# Forma 0.2.0 · 纯 MoonBit 二维结构拓扑优化
+# Forma 0.3.0 · 纯 MoonBit 二维结构拓扑优化
 
-**把同一份材料放到哪里，结构才更难变形？** 设定支撑和载荷，画出必须留空或保留的区域，让 Forma 在材料上限内降低柔顺度。每一帧都包含对应的平衡解、材料用量、收敛指标和数值残差。
+**只多给你一格材料，你会把它放在哪里？** 打开离线工作台，选一个位置，Forma 会重建刚度矩阵，算出你的结构在最不利载荷下的柔顺度。你也可以从空白设计开始，设置支撑、载荷与禁区，让同一套 MoonBit 引擎完成拓扑优化、实体检验和加固。
 
-[直接打开离线版](Forma.html) · [双工况项目](examples/two-loads.json) · [架构](docs/ARCHITECTURE.md) · [0.2 验算记录](docs/STUDY.md) · [开发者接口](pkg.generated.mbti)
+[离线工作台](Forma.html) · [加固实验与复现](docs/REINFORCE.md) · [运行记录](docs/checks-v0.3.log) · [核心库用法](CORE.md) · [架构](docs/ARCHITECTURE.md)
 
-![90×30 悬臂梁的实际运行结果](docs/workbench.png)
+下载后在本地打开 `Forma.html`。无需联网或安装依赖。按「单格挑战」进入双工况示例，从 201 个蓝色候选格中任选一格，点「验算这一格」。键盘可用左右键和回车。关闭挑战可继续编辑原项目。
+
+![选择第一个蓝格后，工作台重新求解并显示该格和算法选点的结果](docs/trial-answer.png)
+
+点「查看完整加固路径」→「收益热图」，拖动进度条，看每多一格材料，下一步最值得加固的位置如何变化。双工况示例从 463 格起步，预算为 480 格。下表对比同一支撑、载荷和用料下的结果。柔顺度越低，结构越刚。
+
+| 用料 | 方案 | 最不利柔顺度 | 同材料对比 |
+| ---: | --- | ---: | ---: |
+| 463 格 | 阈值 0.65 的原始实体 | 213.483 | 基准 |
+| 463 格 | 等量交换 6 次 | 210.887 | 降低 1.22% |
+| 480 格 | 优先补回密度最高的合法格 | 207.102 | 基准 |
+| 480 格 | 逐格加固 17 次 | 203.334 | 降低 1.82% |
+
+![逐格加固的实际路径、同用料对照和全程误差](docs/boost-final.png)
+
+在这个算例上，SciPy 重新组装并求解了全部 **3,394** 个候选，预测最不利柔顺度的最大相对误差小于 5.71 × 10⁻¹²。纯 MoonBit Native 的加固阶段最新实测中位耗时约 **51 ms**，逐候选完整分解约 **2,924 ms**。该计时不含前面的密度优化。详见[计时口径、全部样本与局限](docs/REINFORCE.md)。
+
+## 如果没有合格的切割阈值
+
+点「设计参数」右侧的「恢复初始参数」，网格改为 30 × 10，保留默认悬臂梁、40% 预算和 1.8 滤波半径。收敛后打开「实体检验」。当前可解实体需要 164 格，超出预算 44 格，无法直接导出。点「修复预算」，先逐格减至 120 格，再用同样多的材料做交换。点击「合格」和各步按钮，核对每一步移走的格子和补入的位置。
+
+在首次评测前固定的[24 组双工况](docs/holdout.json)中，8 组需要修复预算，最终 24 组均通过复算。以各自首个合格实体为基准，保持格数做交换，23 组改善，1 组持平，同用料降幅中位数为 2.21%。下图是另一个用于开发的单工况示例。
+
+![30×10 悬臂梁先达标，再在相同用料下把柔顺度从 308.916 降到 261.477](docs/refine-repair.png)
+
+[可编辑的悬臂梁](examples/repair.json) · [修复报告](examples/repair-result.json) · [最终实体 SVG](examples/repair.svg) · [双工况加固报告](examples/reinforce.json) · [加固 SVG](examples/reinforce.svg)
 
 ## 先试一次会失败的切割
 
@@ -24,7 +49,9 @@
 
 「实体 SVG」原样描出已通过检验的整格集合。以前的插值轮廓草图仍在主工作台的导出菜单中。两者几何不同，检验结论只对应前者的离散模型。[已验算的实体 SVG](examples/two-loads.solid.svg) · [全阈值报告](examples/two-loads.study.json) · [实验与边界说明](docs/STUDY.md)
 
-## 一分钟演示
+## 从头设计一根梁
+
+![90×30 悬臂梁的实际运行结果](docs/workbench.png)
 
 1. 用桌面 Chrome 或 Edge 打开 `Forma.html`。文件已内嵌引擎、Web Worker 和界面，不需要联网、安装环境或启动服务。默认 90×30 悬臂梁，预算 40%，滤波半径 1.8。
 2. 把橙色载荷从右端中点向下拖。松开后会启动新的求解。用「挖孔」画一个禁区，再用「保留」锁定一段材料。用「擦除」解除约束，或用 Ctrl Z 撤销。
@@ -43,6 +70,8 @@
 | [design](design/domain.mbt) | 固定材料与禁区、归一化密度滤波、转置梯度、体积可达范围和带移动限幅的 OC 更新 |
 | [根包](engine.mbt) | 复制输入、连通性检查、加权柔顺度、平衡检查、接受更新、生成一致的快照 |
 | [实体检验](study.mbt) 与 [组合载荷](envelope.mbt) | 删除空单元和无效自由度、分区约束检查、阈值筛选、最不利载荷谱分析和合成解复验 |
+| [逐格加固](reinforce.mbt) 与 [单元增益](fem/addition.mbt) | 带内选择性求逆、静力凝聚、低秩刚度更新与逐步完整重解 |
+| [预算修复](refine.mbt) | 在可解边界上删减，达到预算后做固定用料的单元交换 |
 | [contour](contour/svg.mbt) | Marching Squares 提取插值草图，[整格边界](contour/solid.mbt)按正交闭环输出实体 SVG |
 | [cmd/worker](cmd/worker/api.mbt) 与 [web](web/index.html) | MoonBit 导出数值接口，浏览器负责编辑、调度、绘图和文件读写 |
 | [cmd/forma](cmd/forma/main.mbt) | Native 命令行，支持预设或 Problem JSON，逐帧输出 JSONL |
@@ -53,7 +82,7 @@
 
 ## 开发与复现
 
-在 Linux 或 WSL 项目根目录运行。发布构建需要 MoonBit、标准库、C 工具链与 Python 3。基础回归需要支持 Wasm-GC 的 Node.js，完整独立复算还需要 NumPy 和 SciPy。实测版本见[验证记录](docs/STUDY.md)。
+在 Linux 或 WSL 项目根目录运行。发布构建需要 MoonBit、标准库、C 工具链与 Python 3。基础回归需要支持 Wasm-GC 的 Node.js，完整独立复算还需要 NumPy 和 SciPy。实测版本见[验证记录](docs/REINFORCE.md)。
 
 ~~~bash
 bash scripts/build.sh
@@ -80,7 +109,7 @@ python3 -B tests/snapshot.py examples/two-loads.snapshot.json
 
 `mbb`、`bridge`、`cantilever` 使用 60×20、40% 和半径 1.5。`reference30` 与 `reference60` 仅用于复现 DTU 相对二分容差。网页和生产预设使用严格材料上限。CLI 接受单个 JSON 参数，受操作系统单参数长度限制。开发服务接受至多 120 KiB 的输入。请求和响应格式详见[测试说明](tests/README.md)。
 
-## 一次复现实体验算
+## 复现实体验算
 
 ~~~bash
 bin=_build/native/release/build/cmd/forma/forma.exe
@@ -89,7 +118,7 @@ bin=_build/native/release/build/cmd/forma/forma.exe
 python3 -B tests/cuts.py _build/cuts.json --svg _build/chosen.svg --mutate
 ~~~
 
-`study` 从输入重新优化，并在收敛后输出完整报告。`solid-svg` 在无合格候选时以非零状态退出。单独检验网页导出的 JSON 和对应 SVG 也可以使用最后一条命令。默认检查用户选择的下标，命令行报告默认核对推荐项。
+加固和修复使用独立的 CLI 子命令，见[复现步骤](docs/REINFORCE.md#从命令行复现)。`study` 从输入重新优化，并在收敛后输出完整报告。`solid-svg` 在无合格候选时以非零状态退出。单独检验网页导出的 JSON 和对应 SVG 也可以使用最后一条命令。默认检查用户选择的下标，命令行报告默认核对推荐项。
 
 已配好 Playwright Core、Chromium 和科学计算环境时，`bash scripts/check.sh --e2e` 可从构建一直运行到浏览器下载物的独立验算。`python3 scripts/package_check.py` 只在本地生成核心压缩包，逐项核对文件和依赖，并在解包副本中运行测试和重新生成接口。
 
