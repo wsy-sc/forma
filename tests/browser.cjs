@@ -1,0 +1,230 @@
+// Run with Node, Playwright Core, and an isolated headless Chromium process.
+const assert = require('node:assert/strict');
+const { chromium } = require(process.env.FORMA_PLAYWRIGHT || 'playwright-core');
+const fs = require('node:fs/promises'),
+  path = require('node:path'),
+  { pathToFileURL } = require('node:url');
+
+const file = pathToFileURL(path.resolve(__dirname, '../Forma.html')).href;
+const base = process.env.FORMA_BASE_URL || file;
+const capture = process.env.FORMA_CAPTURE;
+async function run() {
+  const browser = await chromium.launch({
+    executablePath: process.env.FORMA_BROWSER || undefined,
+    headless: true,
+    args: ['--disable-background-networking', '--no-first-run'],
+  });
+  const errors = [];
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+    page.setDefaultTimeout(20000);
+    const el = (id) => page.locator('#' + id),
+      click = (selector) => page.locator(selector).click();
+    const button = (group, id) => click(`#${group} [data-id="${id}"]`);
+    const text = (id) => el(id).innerText();
+    const settle = async () => {
+      await page.waitForFunction(() =>
+        ['已收敛', '已停止', '达到步数上限'].includes(document.querySelector('#state')?.textContent),
+      );
+      assert.equal(await text('state'), '已收敛', await text('notice'));
+    };
+    const screenshot = async (name) => {
+      if (!capture) return;
+      await page.mouse.move(1, 1);
+      await page.waitForTimeout(150);
+      await page.screenshot({ path: path.resolve(capture, name + '.png'), fullPage: true });
+    };
+    async function download(id) {
+      await click('#export');
+      const [result] = await Promise.all([page.waitForEvent('download'), click('#' + id)]);
+      return fs.readFile(await result.path());
+    }
+    async function verify() {
+      await click('#verify');
+      await page.waitForFunction(
+        () => document.querySelector('#auditState').textContent !== '正在逐帧复算',
+      );
+      assert.equal(await text('auditState'), '逐帧复算通过');
+      assert.ok((await text('pair')).includes(base === file ? 'JS' : 'Native'));
+      console.log(
+        'Replay',
+        await text('pair'),
+        await text('compared'),
+        await text('dc'),
+        await text('du'),
+      );
+      await screenshot('verification');
+      await click('#audit button');
+    }
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('request', (r) => {
+      if (/^https?:/.test(r.url()) && (base === file || !r.url().startsWith(base))) errors.push(r.url());
+    });
+    const started = performance.now();
+    await page.goto(base);
+    await page.waitForFunction(() => Number(document.querySelector('#current').textContent) > 0);
+    const first = performance.now() - started;
+    await settle();
+    console.log(
+      'Navigation to first checked frame / convergence (ms)',
+      Math.round(first),
+      Math.round(performance.now() - started),
+    );
+    assert.equal(await text('backend'), 'MoonBit · Wasm-GC');
+    assert.equal(await text('volume'), '40.00%');
+    console.log(
+      'Default',
+      await text('total'),
+      await text('compliance'),
+      await text('improve'),
+      await text('residual'),
+    );
+    await screenshot('desktop');
+    await verify();
+    if (base !== file) {
+      await el('file').setInputFiles(path.resolve(__dirname, '../examples/two-loads.json'));
+      await page.waitForFunction(() => !document.querySelector('#cases').hidden);
+      await settle();
+      await verify();
+      assert.deepEqual(errors, []);
+      return;
+    }
+    await click('#back');
+    assert.equal(+(await text('current')), +(await text('total')) - 1);
+    await click('#next');
+    assert.equal(await text('current'), await text('total'));
+    await click('#play');
+    await page.waitForFunction(() => Number(document.querySelector('#current').textContent) < 15);
+    await click('#play');
+    const n = await text('current');
+    await page.waitForTimeout(160);
+    assert.equal(await text('current'), n);
+    await click('#run'); // restart, pause a live solve, single-step and resume
+    await page.waitForFunction(() => Number(document.querySelector('#total').textContent) >= 3);
+    await click('#run');
+    await page.waitForTimeout(150);
+    assert.equal(await text('run'), '继续优化');
+    const paused = +(await text('total'));
+    if (+(await text('current')) !== paused) await el('timeline').press('End');
+    await click('#next');
+    await page.waitForFunction((n) => +document.querySelector('#total').textContent > n, paused);
+    assert.equal(+(await text('total')), paused + 1);
+    await click('#run');
+    await button('meshes', 60);
+    await button('presets', 0);
+    await el('radius').press('Home');
+    for (let i = 0; i < 5; i++) await el('radius').press('ArrowRight');
+    await settle();
+    assert.equal(await text('compliance'), '285.07');
+    assert.equal(await text('total'), '91');
+    await screenshot('mbb');
+    await button('presets', 2);
+    await settle();
+    await button('views', 1);
+    await screenshot('stress');
+    await button('views', 2);
+    await click('#grid');
+    await screenshot('grid');
+    await click('#grid');
+    await button('views', 0);
+    await button('presets', 1);
+    await settle();
+    const box = await el('stage').boundingBox();
+    const s = Math.min((box.width - 2 * Math.min(92, box.width * 0.085)) / 60, (box.height - 188) / 20);
+    const pt = (a, b) => [
+      box.x + box.width / 2 + s * (a - 30),
+      box.y + (box.height - 52) / 2 + s * (b - 10),
+    ];
+    await page.mouse.move(...pt(60, 10));
+    await page.mouse.down();
+    await page.mouse.move(...pt(57, 15), { steps: 6 });
+    await page.mouse.up();
+    await settle();
+    await button('tools', 1);
+    await page.mouse.click(...pt(30.5, 10.5));
+    await settle();
+    const hole = JSON.parse(await download('snapshot'));
+    assert.equal(hole.problem.loads[0].force[2 * (61 * 15 + 57) + 1], 1);
+    assert.equal(hole.problem.mask.filter((x) => x === 1).length, 9);
+    assert.equal(hole.frame.density[10 * 60 + 30], 0);
+    await button('tools', 2);
+    await page.mouse.click(...pt(5.5, 3.5));
+    await settle();
+    const pinned = JSON.parse(await download('snapshot'));
+    assert.equal(pinned.frame.density[3 * 60 + 5], 1);
+    await button('tools', 3);
+    await page.mouse.click(...pt(5.5, 3.5));
+    await settle();
+    assert.equal(await text('compliance'), hole.frame.compliance.toFixed(2));
+    await click('#extra');
+    await settle();
+    await screenshot('edited');
+    await verify();
+    const sample = await download('snapshot');
+    const snapshot = JSON.parse(sample);
+    assert.equal(snapshot.frame.other_displacements[0].length, snapshot.problem.fixed.length);
+    if (capture) await fs.writeFile(path.join(capture, 'browser-snapshot.json'), sample);
+    const json = await download('json'),
+      m = JSON.parse(json);
+    assert.equal(m.loads.length, 2);
+    assert.equal(m.loads[1].weight, 0.5);
+    const vector = await download('svg');
+    assert.match(vector.toString(), /<svg[\s\S]+<path[\s\S]+<\/svg>/);
+    if (capture) await fs.writeFile(path.join(capture, 'sample.svg'), vector);
+    assert.ok((await download('png')).subarray(1, 4).toString() === 'PNG');
+    assert.equal(
+      (await download('csv')).toString().trim().split('\n').length,
+      +(await text('total')) + 1,
+    );
+    await click('#reset');
+    await el('file').setInputFiles({ name: 'example.json', mimeType: 'application/json', buffer: json });
+    await page.waitForFunction(() => !document.querySelector('#cases').hidden);
+    await settle();
+    assert.deepEqual(JSON.parse(await download('json')), m);
+    await click('#undo');
+    await click('#redo');
+    await settle();
+    assert.deepEqual(JSON.parse(await download('json')), m);
+    await button('tools', 1);
+    await el('brush').selectOption('1');
+    await page.mouse.move(...pt(20.5, 0.5));
+    await page.mouse.down();
+    await page.mouse.move(...pt(20.5, 19.5), { steps: 3 });
+    await page.mouse.up();
+    await el('notice').waitFor({ state: 'visible' });
+    assert.equal(await text('compliance'), '—');
+    assert.equal(await el('png').isDisabled(), true);
+    await button('meshes', 30);
+    await el('notice').waitFor({ state: 'visible' });
+    assert.ok((await text('notice')).includes('断开'));
+    await click('#reset');
+    await settle();
+    await click('#expand');
+    await page.keyboard.press('Escape');
+    await click('#guide');
+    await page.keyboard.press('Escape');
+    for (const [width, height] of [
+      [1280, 720],
+      [1024, 768],
+      [768, 1024],
+      [390, 844],
+      [320, 650],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(130);
+      assert.ok(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        'layout at ' + width,
+      );
+      await screenshot('view-' + width);
+    }
+    assert.deepEqual(errors, []);
+    console.log('PASS offline editing, cancellation, timeline, masks, exports, import, mobile widths');
+  } finally {
+    await browser.close();
+  }
+}
+run().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

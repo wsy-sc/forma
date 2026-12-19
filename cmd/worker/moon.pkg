@@ -1,0 +1,6 @@
+import {
+  "forma/topopt",
+  "forma/topopt/contour",
+}
+
+pkgtype(kind: "foreign_library")

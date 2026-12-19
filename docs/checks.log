@@ -1,0 +1,51 @@
+Finished. moon: ran 26 tasks, now up to date
+== MoonBit native ==
+Finished. moon: ran 14 tasks, now up to date
+Total tests: 48, passed: 48, failed: 0.
+== MoonBit wasm-gc ==
+Finished. moon: ran 13 tasks, now up to date
+Total tests: 48, passed: 48, failed: 0.
+== MoonBit js ==
+Finished. moon: ran 14 tasks, now up to date
+Total tests: 48, passed: 48, failed: 0.
+Finished. moon: no work to do
+Artifacts:
+  forma/topopt/cmd/worker  wasm-gc  _build/wasm-gc/release/build/cmd/worker/worker.wasm
+Finished. moon: no work to do
+Artifacts:
+  forma/topopt/cmd/worker  js  _build/js/release/build/cmd/worker/worker.js
+Finished. moon: no work to do
+Artifacts:
+  forma/topopt/cmd/forma  native  _build/native/release/build/cmd/forma/forma.exe
+Offline Forma.html 287334 bytes
+✔ Wasm-GC rejects malformed edits and invalidates failed or replaced snapshots (3.407897ms)
+✔ JS rejects malformed edits and invalidates failed or replaced snapshots (7.027405ms)
+✔ DTU half MBB 30 on both backends, 86 frames (129.241122ms)
+ℹ {"maxC":6.069145186415881e-12,"maxDensity":2.9791136890722214e-8,"maxGradient":1.3823608924212749e-11,"maxResidual":1.1799042204276754e-12}
+✔ DTU half MBB 60 on both backends, 91 frames (621.235534ms)
+ℹ {"maxC":2.882294403150354e-11,"maxDensity":3.0005167128699384e-8,"maxGradient":2.398793386149123e-10,"maxResidual":3.153587347089967e-12}
+✔ edited cantilever respects the physical budget and combines two independent load cases (53.159382ms)
+ℹ {"strictFrames":90,"maxExcess":4.440892098500626e-16}
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 818.691627
+{"nx": 30, "ny": 10, "frames": 86, "maxima": {"compliance_rel": 6.069145186415881e-12, "volume_abs": 1.2688738948440914e-12, "change_abs": 2.6123547769429933e-12, "density_max_abs": 2.9791136890722214e-08, "budget_abs": 0.00031485304257217184, "volume_consistency": 2.0539125955565396e-15, "work_rel": 0.0, "energy_rel": 6.542877351023435e-12, "reported_residual": 1.1799042204276754e-12, "free_residual": 1.3126573143877516e-12, "support_abs": 0.0, "force_balance": 6.695520427133855e-12, "moment_balance": 2.276623334296346e-12, "filtered_density_abs": 0.0, "gradient_rel": 2.1565765182964218e-12, "element_work_abs": 9.835687819759187e-11, "reaction_abs": 1.9606538614880265e-13}, "final_pre_update": {"compliance": 359.87317828519315, "volume": 0.3999974624232195, "change": 0.009995058892101172}}
+{"nx": 60, "ny": 20, "frames": 91, "maxima": {"compliance_rel": 2.882294403150354e-11, "volume_abs": 6.956046849637687e-12, "change_abs": 4.1907022296783225e-10, "density_max_abs": 3.0005167128699384e-08, "budget_abs": 0.00017659464532276958, "volume_consistency": 8.493206138382448e-15, "work_rel": 0.0, "energy_rel": 2.5474400366931604e-11, "reported_residual": 3.153587347089967e-12, "free_residual": 3.3309522333943013e-12, "support_abs": 0.0, "force_balance": 2.757872706608877e-11, "moment_balance": 1.035926899817241e-11, "filtered_density_abs": 0.0, "gradient_rel": 7.044460670341709e-12, "element_work_abs": 9.141776224907971e-11, "reaction_abs": 2.0157660263198096e-13}, "final_pre_update": {"compliance": 285.0891566313859, "volume": 0.39997588968882214, "change": 0.009177895047657869}}
+{"nx": 60, "ny": 20, "frames": 91, "maxima": {"volume_consistency": 8.493206138382448e-15, "work_rel": 0.0, "energy_rel": 2.6272206632427242e-11, "reported_residual": 3.3774924684138997e-12, "free_residual": 3.5513303503338047e-12, "support_abs": 0.0, "force_balance": 2.8770371323346833e-11, "moment_balance": 1.035926899817241e-11, "filtered_density_abs": 0.0, "gradient_rel": 7.452369665727741e-12, "element_work_abs": 9.43298772426715e-11, "reaction_abs": 2.418577491059004e-13, "oc_change_abs": 5.8755222909212534e-12, "material_fraction": 0.4, "applied_oc_abs": 9.181100324440195e-12}, "final_pre_update": {"compliance": 285.0696889623757, "volume": 0.3999999999999893, "change": 0.009938337351415472}}
+{"mutations_rejected": 17, "loose_OC_rejected_as_production": true}
+......
+----------------------------------------------------------------------
+Ran 6 tests in 0.661s
+
+OK
+{"nx": 30, "ny": 10, "frames": 86, "maxima": {"compliance_rel": 6.069145186415881e-12, "volume_abs": 1.2688738948440914e-12, "change_abs": 2.6123547769429933e-12, "density_max_abs": 2.9791136890722214e-08, "budget_abs": 0.00031485304257217184, "volume_consistency": 2.0539125955565396e-15, "work_rel": 0.0, "energy_rel": 6.542877351023435e-12, "reported_residual": 1.1799042204276754e-12, "free_residual": 1.3126573143877516e-12, "support_abs": 0.0, "force_balance": 6.695520427133855e-12, "moment_balance": 2.276623334296346e-12, "filtered_density_abs": 0.0, "gradient_rel": 2.1565765182964218e-12, "element_work_abs": 9.835687819759187e-11, "reaction_abs": 1.9606538614880265e-13}, "final_pre_update": {"compliance": 359.87317828519315, "volume": 0.3999974624232195, "change": 0.009995058892101172}}
+{"nx": 60, "ny": 20, "frames": 91, "maxima": {"compliance_rel": 2.882294403150354e-11, "volume_abs": 6.956046849637687e-12, "change_abs": 4.1907022296783225e-10, "density_max_abs": 3.0005167128699384e-08, "budget_abs": 0.00017659464532276958, "volume_consistency": 8.493206138382448e-15, "work_rel": 0.0, "energy_rel": 2.5474400366931604e-11, "reported_residual": 3.153587347089967e-12, "free_residual": 3.3309522333943013e-12, "support_abs": 0.0, "force_balance": 2.757872706608877e-11, "moment_balance": 1.035926899817241e-11, "filtered_density_abs": 0.0, "gradient_rel": 7.044460670341709e-12, "element_work_abs": 9.141776224907971e-11, "reaction_abs": 2.0157660263198096e-13}, "final_pre_update": {"compliance": 285.0891566313859, "volume": 0.39997588968882214, "change": 0.009177895047657869}}
+{"nx": 30, "ny": 10, "frames": 86, "maxima": {"displacement_rel": 3.805772498047407e-12, "compliance_rel": 3.3196778659316806e-12, "energy_rel": 8.817169216968068e-12, "forced_free_residual": 1.1847211093368325e-12, "lu_free_residual": 1.0079483669429454e-12, "support_abs": 0.0, "reaction_abs": 6.1668448125828945e-12, "force_balance": 5.8715292551819025e-12, "moment_balance": 1.7020829190528275e-12, "gradient_rel": 9.65948902675405e-12, "volume_consistency": 2.1094237467877974e-15, "stress_abs": 9.917400234371598e-12, "gradient_oracle_rel": 1.0078826662152096e-11, "gradient_fd_rel": 1.408971814775839e-07, "volume_oracle_abs": 1.1102230246251565e-16, "volume_fd_abs": 9.999800987259277e-11}, "central_differences": 9, "exported_frames": {"gradient": 86, "reaction": 86, "stress": 86}}
+{"nx": 60, "ny": 20, "frames": 91, "maxima": {"displacement_rel": 1.935510562664354e-11, "compliance_rel": 1.80784276437862e-11, "energy_rel": 3.6590508400990984e-11, "forced_free_residual": 3.2731388702173997e-12, "lu_free_residual": 2.1773276519834267e-12, "support_abs": 0.0, "reaction_abs": 2.4791724229089596e-11, "force_balance": 1.8733451288326428e-11, "moment_balance": 5.9497962112686764e-12, "gradient_rel": 4.1441310768960256e-11, "volume_consistency": 8.493206138382448e-15, "stress_abs": 3.250022473366698e-11, "gradient_oracle_rel": 2.1050849952075623e-10, "gradient_fd_rel": 4.452943048849356e-06, "volume_oracle_abs": 1.1102230246251565e-16, "volume_fd_abs": 3.1741365091875196e-10}, "central_differences": 9, "exported_frames": {"gradient": 91, "reaction": 91, "stress": 91}}
+{"nx": 60, "ny": 20, "iteration": 175, "volume": 0.39999999999998304, "cases": [225.87677000267263, 50.75273441243854], "compliance": 138.31475220755559, "reported_residual": 9.414763070878284e-13, "errors": {"volume_abs": 3.885780586188048e-16, "minimum_abs": 0.0, "capacity_abs": 0.0, "case_rel": 1.5328849300999536e-12, "compliance_rel": 1.0896838986695911e-12, "energy_rel": 4.2372771957843725e-12, "support_abs": 0.0, "displacement_rel": 1.95163665783479e-12, "residual_a": 9.653948940597519e-13, "residual_b": 4.287291893095999e-13, "lu_residual": 6.244445137350701e-13, "force_balance": 3.880933311260563e-12, "moment_balance": 2.799301531316208e-12, "stress_abs": 3.525180147789797e-12}}
+All requested numerical and transport checks passed.

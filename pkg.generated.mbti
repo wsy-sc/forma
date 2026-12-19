@@ -1,0 +1,67 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "forma/topopt"
+
+import {
+  "forma/topopt/fem",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn check_equilibrium(@fem.Solution) -> Result[Unit, String]
+
+pub fn preset(Int32, Int32, Int32, Double, Double) -> Result[Problem, String]
+
+pub fn start(Problem, reference? : Bool) -> Result[Session, String]
+
+pub fn valid_mesh(Int32, Int32) -> Bool
+
+// Errors
+
+// Types and methods
+#derive(@json.ToJson)
+pub struct Frame {
+  nx : Int32
+  ny : Int32
+  iteration : Int32
+  volume : Double
+  capacity : Double
+  minimum : Double
+  compliance : Double
+  energy : Double
+  residual : Double
+  change : Double
+  density : FixedArray[Double]
+  design : FixedArray[Double]
+  gradient : FixedArray[Double]
+  work : FixedArray[Double]
+  displacement : FixedArray[Double]
+  other_displacements : Array[FixedArray[Double]]
+  reaction : FixedArray[Double]
+  stress : FixedArray[Double]
+  case_compliance : Array[Double]
+  converged : Bool
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Load {
+  force : FixedArray[Double]
+  weight : Double
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Problem {
+  nx : Int32
+  ny : Int32
+  budget : Double
+  radius : Double
+  mask : FixedArray[Int32]
+  fixed : FixedArray[Bool]
+  loads : Array[Load]
+}
+
+type Session
+pub fn Session::step(Self) -> Result[Frame, String]
+
+// Type aliases
+
+// Traits

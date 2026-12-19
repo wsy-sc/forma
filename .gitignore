@@ -1,0 +1,9 @@
+_build/
+.mooncakes/
+__pycache__/
+*.pyc
+node_modules/
+*.zip
+*.zip.sha256
+
+.local/

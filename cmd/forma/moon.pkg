@@ -1,0 +1,7 @@
+import {
+  "forma/topopt",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+
+pkgtype(kind: "executable")

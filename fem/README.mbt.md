@@ -1,0 +1,53 @@
+# Q4 plane-stress analysis
+
+Use this package on its own to solve an **already specified physical density** or to check a displacement field exported by another solver. Filtering, design updates and stopping criteria live outside the finite-element package.
+
+## One-cell traction test
+
+Pin the top left node, restrain horizontal motion at the bottom left and pull the right edge with unit traction. Each right-hand node receives force 0.5. For unit stiffness and unit thickness the horizontal extension is 1, and the vertical contraction is 0.3.
+
+```mbt check
+///|
+test "traction on one unit square" {
+  let fixed : FixedArray[Bool] = [
+    true, true, false, false, true, false, false, false,
+  ]
+  let load : FixedArray[Double] = [0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.5, 0.0]
+  let model = @fem.factor(1, 1, [1.0], fixed).unwrap()
+  let sol = model.solve(load).unwrap()
+  assert_true((sol.displacement[6] - 1.0).abs() < 1.0e-12)
+  assert_true((sol.displacement[7] + 0.3).abs() < 1.0e-12)
+  let report = @fem.audit(1, 1, [1.0], fixed, load, sol.displacement).unwrap()
+  assert_true(report.residual < 1.0e-12)
+  assert_true((report.stress[0] - 1.0).abs() < 1.0e-12)
+}
+```
+
+Handle the Result values explicitly for user input. The example unwraps a known valid fixture.
+
+## Geometry and units
+
+The origin is at the top left. Positive x points right and positive y points down. Cell indices are y × nx + x. Node indices are y × (nx + 1) + x. Each node has an x component at twice the node index and a y component immediately after it. Arrays for constraints, forces, reactions and displacements all have 2(nx + 1)(ny + 1) entries. Every constrained component has prescribed displacement zero.
+
+The mesh contains at most 32,768 unit squares with at most 128 cells on the shorter axis. The material is isotropic with ν = 0.3. The modulus of each cell is 10⁻⁹ + (1 − 10⁻⁹)ρ³ for physical density ρ in [0,1]. The floor keeps void nodes coupled, so a load carried by a near-void cell can produce enormous displacements. Check the load path before interpreting the result. This small-strain model does not account for yielding, contact or buckling.
+
+## Reuse and verification
+
+Factorization copies the input field and constraints. Reuse one factor for all independent load cases at a fixed density. After an edit or material update, build a new factor. Let n be the number of free equations and b = min(n, 2 min(nx,ny) + 6). The packed symmetric band uses n × b doubles. Factorization takes O(nb²) operations and each substitution takes O(nb). The solver integrates each element at four Gauss points and eliminates fixed components.
+
+The audit never uses the assembled matrix. On a unit square centered at the origin, write the two bilinear displacement components as affine functions plus hₓxy and hᵧxy. Let εₓ, εᵧ and γ be center strains using engineering shear, and let G = (1 − ν)/2. Exact integration gives
+
+    ce = [εₓ² + εᵧ² + 2νεₓεᵧ + Gγ² + (1+G)(hₓ² + hᵧ²)/12] / (1−ν²).
+
+The corner forces are derivatives of E × ce / 2. Accumulating them recovers the reaction vector Ku − f for all components. The relative residual is ‖Ku − f‖₂ / ‖f‖₂, with both norms restricted to free components. A zero candidate under nonzero free load has zero work and zero energy, but a relative residual of one. An audit can return this result successfully. Apply a residual tolerance before accepting the candidate.
+
+| Field | Meaning |
+| --- | --- |
+| compliance | fᵀu |
+| energy | Σ E × ce = uᵀKu, twice the stored strain energy |
+| ce | uₑᵀK₀uₑ before multiplication by the cell modulus, for compliance sensitivity |
+| stress | Center von Mises value using the interpolated cell modulus. It does not bound peak stress. |
+| reaction | Support reactions on fixed components and imbalance on free components |
+| residual | Relative norm of the free imbalance |
+
+For a fixed force vector the compliance derivative with respect to physical density is −3(1 − 10⁻⁹)ρ² × ce. A design-variable derivative additionally requires the adjoint of the density mapping, including passive regions.

@@ -1,0 +1,13 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "forma/topopt/contour"
+
+// Values
+pub fn svg(Int32, Int32, FixedArray[Double], Double) -> Result[String, String]
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

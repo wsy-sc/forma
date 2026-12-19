@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Run from anywhere. The extended suite additionally uses NumPy and SciPy.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+moon fmt --check
+for target in native wasm-gc js; do
+  echo "== MoonBit $target =="
+  moon check --target "$target" --frozen --deny-warn
+  moon test --target "$target" --release --frozen --deny-warn
+done
+bash scripts/build.sh
+for script in web/*.js tests/{bridge.mjs,browser.cjs}; do node --check "$script"; done
+node tests/bridge.mjs
+mkdir -p _build/check
+bin=_build/native/release/build/cmd/forma/forma.exe
+for preset in reference30 reference60 mbb; do
+  "$bin" "$preset" > "_build/check/$preset.jsonl"
+done
+traces=(_build/check/reference{30,60}.jsonl)
+python3 -B tests/check.py "${traces[@]}"
+python3 -B tests/strict.py _build/check/mbb.jsonl
+python3 -B tests/reject.py "${traces[@]}"
+python3 -B tests/server.py
+if [[ "${1:-}" == "--full" ]]; then
+  for preset in reference30 reference60; do
+    moon run cmd/forma --target wasm-gc --release --frozen -- "$preset" > "_build/check/wasm-$preset.jsonl"
+  done
+  python3 -B tests/check.py _build/check/wasm-reference{30,60}.jsonl
+  "${PYTHON:-python3}" -B tests/audit.py "${traces[@]}"
+  "${PYTHON:-python3}" -B tests/snapshot.py examples/two-loads.snapshot.json
+fi
+echo "All requested numerical and transport checks passed."

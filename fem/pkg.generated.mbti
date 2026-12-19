@@ -1,0 +1,27 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "forma/topopt/fem"
+
+// Values
+pub fn audit(Int32, Int32, FixedArray[Double], FixedArray[Bool], FixedArray[Double], FixedArray[Double]) -> Result[Solution, String]
+
+pub fn factor(Int32, Int32, FixedArray[Double], FixedArray[Bool]) -> Result[Factor, String]
+
+// Errors
+
+// Types and methods
+type Factor
+pub fn Factor::solve(Self, FixedArray[Double]) -> Result[Solution, String]
+
+pub struct Solution {
+  displacement : FixedArray[Double]
+  reaction : FixedArray[Double]
+  ce : FixedArray[Double]
+  stress : FixedArray[Double]
+  compliance : Double
+  energy : Double
+  residual : Double
+}
+
+// Type aliases
+
+// Traits

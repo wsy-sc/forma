@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#f3f6f7" />
+    <title>Forma · 结构拓扑优化工作台</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
+          <path fill="#0c393e" d="M2 31 14 5h9L11 31Z" />
+          <path fill="#00a68b" d="M15 5h20l-3.5 7.5H11.6Z" />
+          <path fill="#008373" d="M10 16h17l-3.5 7.5h-17Z" /></svg
+        >Forma
+      </div>
+      <span class="subtitle">结构拓扑优化工作台</span>
+      <span class="spacer"></span>
+      <span class="backend" title="模型只在本机计算"
+        ><span class="dot"></span><span id="backend">加载引擎</span></span
+      >
+      <button
+        id="verify"
+        data-i="verified"
+        disabled
+        title="优化完成后，用第二个编译目标复算全程"
+        aria-label="跨端复算"
+      >
+        <span>跨端复算</span>
+      </button>
+      <button class="icon" id="guide" title="使用指南" aria-label="使用指南" data-i="help"></button>
+      <span class="divider"></span>
+      <input id="file" hidden type="file" accept=".json,application/json" />
+      <button class="outline" id="import" data-i="upload">导入</button>
+      <div class="drop">
+        <button
+          id="export"
+          class="dark"
+          data-i="download"
+          aria-expanded="false"
+          aria-controls="downloads"
+        >
+          导出<span data-i="down"></span>
+        </button>
+        <nav id="downloads" hidden>
+          <button id="json" data-i="code">项目文件 <small>JSON</small></button>
+          <button id="svg" data-i="motion">密度轮廓 <small>SVG</small></button>
+          <button id="png" data-i="image">当前视图 <small>PNG</small></button>
+          <button id="csv" data-i="table">迭代记录 <small>CSV</small></button>
+          <button id="snapshot" data-i="layers">当前场数据 <small>JSON</small></button>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <aside>
+        <div class="row side-title">
+          <h1 data-i="settings">设计参数</h1>
+          <button
+            class="icon"
+            id="reset"
+            title="恢复初始参数"
+            aria-label="恢复初始参数"
+            data-i="reset"
+          ></button>
+        </div>
+        <div class="settings">
+          <section>
+            <h2>边界条件</h2>
+            <div class="choices" id="presets">
+              <button data-id="1" title="左侧固支，右端加载">
+                <svg viewBox="0 0 54 36">
+                  <path d="M8 4v28M4 9l4-4m-4 11 4-4m-4 11 4-4m-4 11 4-4M8 18h38" />
+                  <path class="force" d="M46 5v12m-3-4 3 4 3-4" /></svg
+                >悬臂梁
+              </button>
+              <button data-id="2" title="左侧铰支，右侧滚支">
+                <svg viewBox="0 0 54 36">
+                  <path d="M5 19h44M5 26l5-7 5 7ZM39 26l5-7 5 7ZM38 30h12" />
+                  <path class="force" d="M27 5v12m-3-4 3 4 3-4" /></svg
+                >简支梁
+              </button>
+              <button data-id="0" title="半 MBB 梁，左端对称约束">
+                <svg viewBox="0 0 54 36">
+                  <path d="M6 6v23M10 19h39M39 26l5-7 5 7ZM38 30h12" />
+                  <circle cx="10" cy="19" r="2.6" />
+                  <path class="force" d="M10 5v10m-3-4 3 4 3-4" /></svg
+                >半 MBB
+              </button>
+            </div>
+          </section>
+          <section>
+            <h2>网格分辨率</h2>
+            <div class="segment" id="meshes">
+              <button data-id="30">30 × 10</button><button data-id="60">60 × 20</button
+              ><button data-id="90">90 × 30</button>
+            </div>
+          </section>
+          <section>
+            <div class="row">
+              <label for="budget">材料预算</label><output for="budget" id="budgetVal"></output>
+            </div>
+            <input id="budget" type="range" min="15" max="80" step="1" />
+            <div class="row limits"><span>15%</span><span>80%</span></div>
+          </section>
+          <section>
+            <div class="row">
+              <label for="radius">滤波半径</label><output for="radius" id="radiusVal"></output>
+            </div>
+            <input id="radius" type="range" min="1" max="5" step="0.1" />
+            <div class="row limits"><span>1.0</span><span>5.0</span></div>
+          </section>
+          <section class="loads">
+            <div class="row">
+              <h2>载荷工况</h2>
+              <button id="extra" class="text" data-i="plus">添加工况</button>
+            </div>
+            <div id="cases" class="segment" hidden>
+              <button data-id="0">工况 A</button><button data-id="1">工况 B</button>
+            </div>
+            <div class="row">
+              <label for="direction">方向</label>
+              <div class="segment" id="direction">
+                <button aria-label="向下" data-id="0" data-i="arrow"></button
+                ><button aria-label="向右" data-id="1" data-i="arrow"></button
+                ><button aria-label="向上" data-id="2" data-i="arrow"></button
+                ><button aria-label="向左" data-id="3" data-i="arrow"></button>
+              </div>
+            </div>
+            <div class="row">
+              <label for="magnitude">大小</label>
+              <div class="stepper">
+                <button id="minus" aria-label="减小载荷" data-i="minus"></button
+                ><input
+                  id="magnitude"
+                  aria-label="载荷大小"
+                  value="1.0"
+                  min="0.1"
+                  step="0.1"
+                  max="9.9"
+                  type="number"
+                /><button id="plus" aria-label="增大载荷" data-i="plus"></button>
+              </div>
+            </div>
+            <p data-i="pointer">在画布上拖动橙色箭头改变加载位置</p>
+          </section>
+        </div>
+        <div class="runbar"><button id="run" class="primary" data-i="play">开始优化</button></div>
+      </aside>
+      <article>
+        <section class="workspace">
+          <div class="bar row">
+            <div id="views">
+              <button data-id="0" data-i="layers">材料密度</button>
+              <button data-id="1" data-i="stress">等效应力</button>
+              <button data-id="2" data-i="motion">位移幅值</button>
+            </div>
+            <div class="actions">
+              <button
+                class="icon"
+                id="undo"
+                aria-label="撤销"
+                title="撤销  Ctrl Z"
+                data-i="undo"
+              ></button>
+              <button
+                class="icon"
+                id="redo"
+                aria-label="重做"
+                title="重做  Ctrl Shift Z"
+                data-i="redo"
+              ></button>
+              <span class="divider"></span>
+              <button
+                class="icon"
+                id="grid"
+                aria-label="单元网格"
+                title="单元网格"
+                aria-pressed="false"
+                data-i="grid"
+              ></button>
+              <button
+                class="icon"
+                id="expand"
+                aria-label="专注模式"
+                title="专注模式"
+                aria-pressed="false"
+                data-i="expand"
+              ></button>
+            </div>
+          </div>
+          <div class="board">
+            <canvas
+              id="stage"
+              tabindex="0"
+              aria-label="结构设计域。选择载荷工具后可用方向键移动载荷"
+            ></canvas>
+            <div class="status">
+              <span class="dot"></span><b id="state" role="status">准备计算</b><span id="mesh"></span>
+            </div>
+            <div class="legend">
+              <span id="unit">ρ</span><span>0</span><i></i><span id="peak">1</span>
+            </div>
+            <div id="tools">
+              <button data-id="0" data-i="move" title="移动载荷 (V)">载荷</button>
+              <span class="divider"></span>
+              <button data-id="1" data-i="hole" title="画永久空洞 (H)">挖孔</button>
+              <button data-id="2" data-i="solid" title="画永久实体 (S)">保留</button>
+              <button data-id="3" data-i="erase" title="解除掩膜 (E)">擦除</button>
+              <select id="brush" hidden aria-label="画笔直径（单元）" title="画笔直径（单元）">
+                <option value="1">1 格</option>
+                <option selected value="3">3 格</option>
+                <option value="5">5 格</option>
+                <option value="7">7 格</option>
+              </select>
+            </div>
+            <div id="tip" hidden></div>
+            <div id="notice" role="alert" hidden></div>
+          </div>
+          <div class="timeline">
+            <button class="icon" id="back" data-i="back" title="上一帧" aria-label="上一帧"></button>
+            <button class="icon" id="play" data-i="play" title="回放" aria-label="回放"></button>
+            <button class="icon" id="next" data-i="next" title="下一帧" aria-label="下一帧"></button>
+            <span class="divider"></span><span class="trackLabel">迭代</span>
+            <input id="timeline" type="range" min="1" max="1" value="1" aria-label="迭代帧" />
+            <span class="count"><b id="current">0</b> / <span id="total">0</span></span>
+            <select id="speed" title="回放速度" aria-label="回放速度">
+              <option value="0.5">0.5×</option>
+              <option selected value="1">1×</option>
+              <option value="2">2×</option>
+            </select>
+          </div>
+        </section>
+        <section class="metrics">
+          <div class="metric trend">
+            <div>
+              <h2>柔顺度 <span>C</span></h2>
+              <strong id="compliance">—</strong><small id="improve">相对初始值</small>
+            </div>
+            <svg
+              id="chart"
+              viewBox="0 0 170 68"
+              preserveAspectRatio="none"
+              aria-label="柔顺度随迭代步数的变化"
+            ></svg>
+          </div>
+          <div class="metric">
+            <h2>材料占比 <span>V / V₀</span></h2>
+            <strong id="volume">—</strong><small id="target">预算 40%</small>
+          </div>
+          <div class="metric">
+            <h2>最大设计变化 <span>Δx</span></h2>
+            <strong id="change">—</strong><small>收敛阈值 ≤ 0.01</small>
+          </div>
+          <div class="metric">
+            <h2>平衡残差 <span>‖r‖</span></h2>
+            <strong id="residual">—</strong><small id="verified">等待验算</small>
+          </div>
+        </section>
+      </article>
+    </main>
+    <dialog id="audit">
+      <div class="row">
+        <h1 data-i="verified">跨端复算</h1>
+        <button class="icon" aria-label="关闭" data-i="close"></button>
+      </div>
+      <p id="pair"></p>
+      <div class="row"><b id="auditState" role="status"></b><span id="compared"></span></div>
+      <progress id="meter" value="0"></progress>
+      <dl>
+        <dt>柔顺度最大相对误差</dt>
+        <dd id="dc">—</dd>
+        <dt>材料密度最大绝对误差</dt>
+        <dd id="dr">—</dd>
+        <dt>位移向量最大相对误差</dt>
+        <dd id="du">—</dd>
+        <dt>复算最大平衡残差</dt>
+        <dd id="equilibrium">—</dd>
+      </dl>
+      <p class="note">
+        两个编译目标分别从同一个输入开始优化，逐帧核对。以上数值均需不超过
+        10⁻⁸，迭代步数与收敛状态也要一致。这项检查用于验证跨端数值一致性。
+      </p>
+    </dialog>
+    <dialog id="help">
+      <div class="row">
+        <h1>使用指南</h1>
+        <button class="icon" aria-label="关闭" data-i="close"></button>
+      </div>
+      <h3>01　设定设计域</h3>
+      <p>
+        选择支撑与网格。材料预算是实体占整个矩形的比例上限。滤波半径以单元边长计，增大半径能减少细小构件。
+      </p>
+      <h3>02　编辑载荷与材料</h3>
+      <p>
+        在载荷模式中点击或拖动来放置力，方向键可微调。挖孔锁定空白，保留锁定实体。擦除可以解除锁定。松开即重新计算。两个工况独立求解，目标取等权平均。
+      </p>
+      <h3>03　检查结果</h3>
+      <p>
+        拖动时间轴或按空格回放。优化完成后可点「跨端复算」核对每一帧。悬停单元查看数值。密度图经三次插值并标示
+        ρ = 0.5 等值线，打开网格可查看原始单元值。等效应力为单元中心 von Mises
+        值的工况包络，位移幅值随当前选中的工况切换。
+      </p>
+      <h3>04　复算与导出</h3>
+      <p>
+        导出项目可恢复设计并重新求解。场数据包含当前帧的物理密度、等效应力、节点位移与各工况柔顺度。三种视图均可保存为图片。SVG
+        直接从单元密度提取 0.5 轮廓，采用线性边插值，与画布的平滑预览会略有不同。导出形状需重新验证。
+      </p>
+      <p class="note">
+        二维线弹性平面应力模型，使用归一化单位。单元边长、厚度与实体弹性模量均为 1，泊松比为
+        0.3。仅用于算法研究和概念设计，不用于安全认证。
+      </p>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <script src="render.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

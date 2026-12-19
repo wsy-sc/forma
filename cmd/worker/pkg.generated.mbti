@@ -1,0 +1,37 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "forma/topopt/cmd/worker"
+
+// Values
+pub fn add_case(Double) -> Int32
+
+pub fn begin_outline(Int32, Int32) -> Int32
+
+pub fn error_unit(Int32) -> Int32
+
+pub fn extract_outline(Double) -> Int32
+
+pub fn fix(Int32) -> Int32
+
+pub fn force(Int32, Double) -> Int32
+
+pub fn init_problem(Int32, Int32, Double, Double) -> Int32
+
+pub fn outline_unit(Int32) -> Int32
+
+pub fn prepare(Int32) -> Int32
+
+pub fn read_value(Int32, Int32) -> Double
+
+pub fn set_density(Int32, Double) -> Int32
+
+pub fn set_mask(Int32, Int32) -> Int32
+
+pub fn step() -> Int32
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

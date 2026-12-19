@@ -1,0 +1,174 @@
+# Forma verification
+
+All commands run from the project root. The sparse numerical audits use
+NumPy and SciPy. The CLI, worker and browser never import these checks.
+
+## Local reproduction
+
+~~~sh
+bash scripts/build.sh
+mkdir -p _build/check
+bin=_build/native/release/build/cmd/forma/forma.exe
+for preset in reference30 reference60 mbb
+do
+  "$bin" "$preset" > "_build/check/$preset.jsonl" || exit 1
+done
+set -- _build/check/reference30.jsonl _build/check/reference60.jsonl
+python3 -B tests/check.py "$@"
+python3 -B tests/strict.py _build/check/mbb.jsonl
+python3 -B tests/reject.py "$@"
+python3 -B tests/server.py
+
+# Optional, with a Node.js build supporting Wasm-GC
+node tests/bridge.mjs
+
+# Optional, in an environment with NumPy and SciPy
+python3 -B tests/audit.py "$@"
+~~~
+
+Tested with Python 3.10.12, NumPy 1.26.4 and SciPy 1.13.1 under Linux.
+Each numerical checker exits nonzero on failure and prints the first failing
+iteration or a structural error. Successful JSON summaries give the largest
+observed errors, not just the final state. Floating-point results vary by build.
+
+## What the reference measures
+
+The numerical data come from the [DTU Python implementation](https://www.topopt.mek.dtu.dk/Apps-and-software/Topology-optimization-codes-written-in-Python)
+by Niels Aage and Villads Egede Johansen, January 2013.
+The [source text](https://www.topopt.mek.dtu.dk/-/media/subsites/topopt/apps/dokumenter-og-filer-til-apps/topopt.txt)
+was retrieved on 2026-12-18 at 13:17 UTC, with SHA-256
+~~~text
+9768bc638f452f1864500c8db3e3779f73f27fdcece74e4d67b27f48dbf0295f
+~~~
+The instrumented experiment omitted plotting and waiting for input. It copied
+the design, physical density and objective before each OC step and returned the
+last proposed state. This project carries compact numeric observations only.
+
+* Unit square Q4, unit thickness, plane stress. Young's modulus interpolates
+  from 1e−9 to 1 using SIMP with power 3. Poisson ratio is 0.3.
+* The left edge has zero horizontal displacement. The bottom right node has
+  zero vertical displacement. A unit force acts downward at the top left.
+* Full-domain volume fraction 0.4, unmasked uniform initial design. The
+  normalized density filter has radius 1.5 (DTU ft=1).
+* OC move limit 0.2, relative bisection width 1e−3. Stop at the first proposal
+  whose largest design change is at most 0.01. One snapshot pairs the current
+  density with its own solve and the magnitude of its proposed change.
+  The last proposal is excluded from the reported density and compliance.
+
+| Mesh | Frames | Initial C | Last evaluated C | Last evaluated volume |
+|---|---:|---:|---:|---:|
+| 30 × 10 | 86 | 1922.95858398 | 359.87317828 | 0.39999746242 |
+| 60 × 20 | 91 | 1966.84002552 | 285.08915663 | 0.39997588969 |
+
+Solving once more after the final update would give approximately 359.889181
+and 285.041365. Those values belong to different densities. The reference
+search also allows small volume excursions, up to 0.000315 in these runs.
+
+## Checks and limits
+
+* [check.py](check.py) checks one JSON object per line. Iterations start at 1.
+  Cells and nodes are row-major from the upper left. Nodal vectors interleave
+  rightward and downward components. The script compares all 177 objectives,
+  volumes and update sizes, plus 135,000 physical densities. It integrates Q4
+  using analytic moments of shape derivatives and reapplies the assembled
+  operator to the reported displacement. The result checks free residual,
+  constraints, reactions, force and moment balance, work and energy. Full CLI
+  traces also supply design, element work and gradient for independent checks.
+  Scalar compliance uses a relative limit of 1e−6. Density uses an absolute
+  limit of 1e−6. Equilibrium and energy limits are 1e−8. See LIMITS in the file.
+* [strict.py](strict.py) checks the production 60 × 20 half-MBB preset
+  separately. The recomputed material fraction must never exceed 0.4 by
+  more than 1e−12. This unmasked case must use the available material to
+  1e−9. The script solves independently for the inverse square root of
+  the OC multiplier. Every applied design and the reported change of the
+  final uncommitted proposal must agree with this reconstruction to 1e−8.
+  Its terminal compliance ceiling is 100.1% of the DTU final value.
+  It does not assume a fixed number of steps for a tighter OC search.
+* [reject.py](reject.py) mutates real input, including a false zero residual
+  paired with a perturbed displacement, a reversed density field with unchanged
+  total volume, duplicate keys, nonfinite values and stale results. It also
+  rejects the DTU trace as a substitute for the strict preset.
+* [audit.py](audit.py) numbers nodes bottom-up, reflects vertical vectors,
+  applies 2 × 2 Gaussian quadrature and solves an independently assembled
+  sparse system with SciPy. It compares displacements, reactions and the center
+  von Mises stress derived from the average Gauss-point tensor. It then
+  back-propagates the compliance derivative through the transpose of
+  the row-normalized filter. It also checks 18 centered differences with
+  h=1e−4, perturbing design variables through columns of that filter.
+  Volume derivatives use total material, before division by cell count.
+  The reported relative errors for vectors are Euclidean norm ratios.
+
+The numerical checks above exercise two unmasked half-MBB cases.
+[bridge.mjs](bridge.mjs) additionally compares the browser engine exports on
+Wasm-GC and JS for the reference trajectories and an edited cantilever with
+two load cases. It calls both engine builds directly, outside the Worker.
+These checks do not establish global optimality, validate arbitrary supports
+or certify a physical design.
+
+## Check a browser snapshot
+
+Export the selected frame as JSON from the workbench, including both problem
+and frame. In the same NumPy/SciPy environment used for the audit, run
+
+~~~sh
+python3 -B tests/snapshot.py /path/to/forma-step.json
+~~~
+
+[snapshot.py](snapshot.py) accepts intermediate or converged frames with one
+or two load cases. It convolves the fixed void and solid masks to reconstruct
+pointwise density bounds, minimum volume and capacity. It checks the budget,
+assembles the exported physical density field into a new sparse matrix and
+solves all load cases in one sparse LU factorization. The JSON result compares
+the individual compliances, weighted work and energy, all displacement fields,
+support and global balance, and the unweighted maximum von Mises stress over
+all cases. Failure returns a nonzero exit code.
+
+The reported worst residual, the residual recomputed from each exported
+displacement and the independent solve residuals must each be at most 1e−8.
+A single frame has no unfiltered design or preceding
+step, so this check cannot replay the OC update or establish convergence from
+the density alone.
+
+## Fixture format and provenance
+
+The reference directory has a CSV of full-precision scalars and a gzip stream
+per grid. Each stream is a concatenation of pre-update, row-major physical
+fields in little-endian IEEE binary32. Rounding alone can contribute about
+3e−8 absolute error. The derivative CSVs contain three sampled cells at the
+first, middle and last iterations. Their analytic derivatives came from a
+separate experiment using Gauss integration and banded Cholesky.
+
+[make_reference.py](make_reference.py) is only for maintainers with the original
+instrumented run. Its INPUT_SHA256 table binds the upstream source and eight
+input, observation and derivative files. The packer transposes the DTU
+column-major fields and reconstructs the proposal change from consecutive
+designs, including the recorded final proposal. It neither downloads nor
+executes external source.
+
+~~~sh
+python3 -B tests/make_reference.py /path/to/instrumented-run _build/repacked
+diff -r tests/reference _build/repacked
+~~~
+
+## Loopback development adapter
+
+[server.py](server.py) starts [serve.py](../scripts/serve.py) in-process on
+an ephemeral IPv4 loopback port, checks the static file allowlist, submits
+a small custom problem and runs a complete reference preset. It also checks
+origin validation, malformed requests, the size limit, busy responses, timeout
+handling and solver failures. To run the development service manually, use
+
+~~~sh
+python3 -B scripts/serve.py --port 8787
+curl -N -H 'Content-Type: application/json' -d '{"preset":"reference30"}' \
+  http://127.0.0.1:8787/api/solve
+~~~
+
+The POST body can be one of the five CLI presets wrapped in a preset object,
+or a complete Problem object matching [model.mbt](../model.mbt). Use UTF-8
+JSON with a fixed Content-Length and a maximum size of 120 KiB. The service
+accepts two simultaneous solves and limits each child process to 60 seconds.
+The stream is application/x-ndjson. A solver rejection before the first frame
+returns HTTP 422. Once streaming starts, clients should check for a terminal
+error object and require a final frame with converged set to true.
+The service is intended for local development. It has no user authentication.

@@ -1,0 +1,64 @@
+///|
+fn fail(message : String) -> Unit {
+  println(@json.to_json({ "error": message }).stringify())
+  @env.exit(2)
+}
+
+///|
+fn main {
+  let args = @env.args()
+  let mode = if args.length() > 1 { args[args.length() - 1] } else { "--help" }
+  let reference = mode == "reference30" || mode == "reference60"
+  let input = match mode {
+    "reference30" => @topopt.preset(0, 30, 10, 0.4, 1.5)
+    "reference60" | "mbb" => @topopt.preset(0, 60, 20, 0.4, 1.5)
+    "cantilever" => @topopt.preset(1, 60, 20, 0.4, 1.5)
+    "bridge" => @topopt.preset(2, 60, 20, 0.4, 1.5)
+    "--help" | "-h" => {
+      println(
+        "forma [reference30|reference60|mbb|cantilever|bridge|<Problem JSON>]  -> frame JSONL",
+      )
+      return
+    }
+    s => {
+      let p : @topopt.Problem = @json.from_json(
+        @json.parse(s, reject_duplicate_keys=true),
+      ) catch {
+        _ => {
+          fail("expected a preset name or Problem JSON")
+          return
+        }
+      }
+      Ok(p)
+    }
+  }
+  let p = match input {
+    Ok(v) => v
+    Err(e) => {
+      fail(e)
+      return
+    }
+  }
+  let session = match @topopt.start(p, reference~) {
+    Ok(s) => s
+    Err(e) => {
+      fail(e)
+      return
+    }
+  }
+  for i = 0; i < 300; i = i + 1 {
+    match session.step() {
+      Err(e) => {
+        fail(e)
+        return
+      }
+      Ok(frame) => {
+        println(@json.to_json(frame).stringify())
+        if frame.converged {
+          return
+        }
+      }
+    }
+  }
+  fail("iteration limit reached")
+}

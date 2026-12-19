@@ -1,0 +1,28 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "forma/topopt/design"
+
+// Values
+pub fn prepare(Int32, Int32, Double, Double, FixedArray[Int32]) -> Result[Domain, String]
+
+// Errors
+
+// Types and methods
+pub struct Domain {
+  minimum : Double
+  capacity : Double
+  target : Double
+  // private fields
+}
+pub fn Domain::adjoint(Self, FixedArray[Double]) -> FixedArray[Double]
+pub fn Domain::initial(Self) -> FixedArray[Double]
+pub fn Domain::physical(Self, FixedArray[Double]) -> FixedArray[Double]
+pub fn Domain::propose(Self, FixedArray[Double], FixedArray[Double], Bool) -> Result[Update, String]
+
+pub struct Update {
+  x : FixedArray[Double]
+  change : Double
+}
+
+// Type aliases
+
+// Traits
