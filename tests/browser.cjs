@@ -32,7 +32,10 @@ async function run() {
       if (!capture) return;
       await page.mouse.move(1, 1);
       await page.waitForTimeout(150);
-      await page.screenshot({ path: path.resolve(capture, name + '.png'), fullPage: true });
+      await page.screenshot({
+        path: path.resolve(capture, name + '.png'),
+        fullPage: !name.startsWith('study-'),
+      });
     };
     async function download(id) {
       await click('#export');

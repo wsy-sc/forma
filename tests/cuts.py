@@ -209,9 +209,27 @@ class Study:
         return self.solve(solid.astype(float), result)
 
 
-def verify(report):
+def default_thresholds(study):
+    # Reconstruct attainable volumes by counting density groups from high
+    # to low. Do not use the solver's insertion index or cut count.
+    values, counts = np.unique(study.rho[study.rho > 0], return_counts=True)
+    allowed = study.n * study.budget + 1e-9
+    fits = np.cumsum(counts[::-1]) <= allowed
+    levels = {i / 20 for i in range(1, 20)}
+    if fits.any():
+        levels.add(float(values[::-1][fits][-1]))
+    return sorted(levels)
+
+
+def verify(report, thresholds=None):
     study = Study(report)
     require(isinstance(report["cuts"], list) and 1 <= len(report["cuts"]) <= 32, "invalid sweep size")
+    if "selected" in report:
+        index = report["selected"]
+        require(type(index) is int and 0 <= index < len(report["cuts"]), "invalid selected index")
+    expected = default_thresholds(study) if thresholds is None else thresholds
+    require([cut["threshold"] for cut in report["cuts"]] == expected,
+            "missing or altered thresholds (provide --thresholds for a custom sweep)")
     scores, passed = [], 0
     for index, cut in enumerate(report["cuts"]):
         try:
@@ -274,15 +292,18 @@ def scan_svg(text, nx, ny, solid):
             "SVG fill differs from binary cells")
 
 
-def mutations(report):
+def mutations(report, thresholds=None):
     bad = [("source_compliance", report["source_compliance"]*1.1),
            ("recommended", -2), ("cuts", [])]
+    bad.append(("selected", len(report["cuts"])))
+    if len(report["cuts"]) > 1:
+        bad.append(("cuts", report["cuts"][:-1]))
     first, *rest = report["cuts"]
     bad.append(("cuts", [dict(first, within_budget=not first["within_budget"]), *rest]))
     bad.append(("cuts", [dict(first, solid=[not first["solid"][0], *first["solid"][1:]]), *rest]))
     for key, value in bad:
         try:
-            verify(dict(report, **{key: value}))
+            verify(dict(report, **{key: value}), thresholds)
         except ValueError:
             continue
         raise ValueError(f"mutation accepted for {key}")
@@ -346,12 +367,14 @@ if __name__ == "__main__":
     parser.add_argument("report", type=Path)
     parser.add_argument("--svg", type=Path)
     parser.add_argument("--index", type=int, help="zero-based SVG cut index (default selected or recommended)")
+    parser.add_argument("--thresholds", nargs="+", type=float,
+                        help="expected custom levels instead of the default full sweep")
     parser.add_argument("--mutate", action="store_true", help="also reject intentionally forged reports")
     args = parser.parse_args()
     try:
         data = json.loads(args.report.read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
         with np.errstate(all="raise", under="ignore"):
-            summary = verify(data)
+            summary = verify(data, args.thresholds)
             if args.svg:
                 idx = data.get("selected", summary["recommended"]) if args.index is None else args.index
                 require(type(idx) is int and 0 <= idx < len(data["cuts"]), "provide a valid zero-based --index")
@@ -362,7 +385,7 @@ if __name__ == "__main__":
             elif args.index is not None:
                 parser.error("--index requires --svg")
             if args.mutate:
-                summary["mutations_rejected"] = mutations(data)
+                summary["mutations_rejected"] = mutations(data, args.thresholds)
             print(json.dumps(summary, allow_nan=False))
     except (OSError, ValueError, KeyError, TypeError, RuntimeError, ArithmeticError, ET.ParseError) as exc:
         parser.exit(1, f"{args.report}: {exc}\n")
