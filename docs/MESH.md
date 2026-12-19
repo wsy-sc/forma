@@ -1,6 +1,6 @@
 # Forma 0.5.0 · 阶梯孔与平滑孔边加密对照
 
-[在线工作台](https://wsy-sc.github.io/forma/) · [离线工作台](../Forma.html) · [核心库示例](../CORE.md) · [架构记录](ARCHITECTURE.md)
+[在线工作台](https://wsy-sc.github.io/forma/) · [离线工作台](../Forma.html) · [核心库示例](../CORE.md) · [架构记录](ARCHITECTURE.md) · [验收记录](checks-v0.5.log)
 
 ## 问题与实验设计
 
@@ -96,6 +96,10 @@ bash scripts/check.sh --e2e
 | 拦截篡改样本 | 17 / 17 | 17 / 17 |
 
 全部 12 组模型中，孔边中点应力包络相对 SciPy 独立复算的最大绝对差约 **7.36 × 10⁻¹⁰**。[tests/stress.mjs](../tests/stress.mjs) 验证 Native、Wasm-GC 与 JS 三个目标输出一致并拒绝非法请求；[tests/browser.cjs](../tests/browser.cjs) 与 [scripts/browser_check.py](../scripts/browser_check.py) 在离线 `file://` 与本机 HTTP 两种模式下完成取消、单双孔切换、档位切换、窄屏布局检查以及导出报告的逐字节一致与 SciPy 篡改复验。
+
+## 产物与环境
+
+本次使用 Linux x86-64、Moon `0.1.20261207`、`moonc v1.0.0-rc2+ca74ebe6d`、Node `24.23.0`、Python `3.10.12`、NumPy `1.26.4`、SciPy `1.13.1`、Chromium `140.0.7339.0` 与 Playwright Core `1.55.0`。三端各运行 108 项 MoonBit 测试。`0.5.0` 的 Wasm-GC 模块为 **101,491** 字节，内嵌引擎、Worker、JS 后备模块与完整许可声明的离线单文件 `Forma.html` 为 **824,661** 字节。
 
 ## 局限与适用范围
 

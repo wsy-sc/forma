@@ -2,7 +2,7 @@
 
 **把网格加密一倍，孔边应力会收敛吗？** Forma 是一个零第三方依赖的纯 MoonBit 二维平面应力拓扑优化与验证库，支持从密度优化、整格实体检验、低秩逐格加固、连续载荷罗盘到贴体平滑孔边加密对照的完整闭环。同一份 MoonBit 代码同时编译到 Native、Wasm-GC 与 JavaScript。
 
-[在线工作台](https://wsy-sc.github.io/forma/) · [离线单文件](Forma.html) · [Mooncakes](https://mooncakes.io/docs/wsy-sc/forma) · [核心库用法](CORE.md) · [孔边验算](docs/MESH.md) · [架构](docs/ARCHITECTURE.md) · [验收记录](docs/checks-v0.4.log)
+[在线工作台](https://wsy-sc.github.io/forma/) · [离线单文件](Forma.html) · [Mooncakes](https://mooncakes.io/docs/wsy-sc/forma) · [核心库用法](CORE.md) · [孔边验算](docs/MESH.md) · [架构](docs/ARCHITECTURE.md) · [验收记录](docs/checks-v0.5.log)
 
 ## 快速开始
 
