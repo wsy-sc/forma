@@ -99,6 +99,26 @@ def check_interfaces(directory):
     require(not changed, f"regenerate interfaces with moon info --frozen: {changed}")
 
 
+def check_examples(directory):
+    """Run both documented snippets against the extracted public API."""
+    readme = (directory / "CORE.md").read_text(encoding="utf-8")
+    examples = re.findall(r"(?ms)^~~~mbt\n(.*?)^~~~$", readme)
+    require(len(examples) == 2, "expected two public API examples")
+    demo = directory / "usage"
+    demo.mkdir()
+    (demo / "moon.pkg").write_text(
+        'import { "wsy-sc/forma", }\npkgtype(kind: "executable")\n', encoding="utf-8")
+    code = "\n".join("fn demo%d() -> Unit {\n%s}\n" % (i, snippet)
+                     for i, snippet in enumerate(examples))
+    (demo / "main.mbt").write_text(
+        code + "\nfn main {\n  demo0()\n  demo1()\n}\n", encoding="utf-8")
+    run = subprocess.run(["moon", "run", "usage", "--target", "native", "--frozen",
+                          "--release", "--deny-warn"], cwd=directory,
+                         stdout=subprocess.PIPE, check=True, text=True)
+    require(len(run.stdout.splitlines()) > 1, "examples produced no trajectory")
+    print("Both CORE.md examples ran against the extracted archive.")
+
+
 def main():
     local = ROOT / ".local"
     require(not local.is_symlink(), "temporary workspace must stay under the project")
@@ -118,6 +138,7 @@ def main():
         check_dependencies(directory)
         moon(directory, "test", "--target", "native")
         check_interfaces(directory)
+        check_examples(directory)
     print(f"{ARCHIVE.name}: {len(expected)} files, {len(PACKAGES)} matching interfaces, "
           "no third-party dependencies. Extracted Native tests passed.")
 
