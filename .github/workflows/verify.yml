@@ -30,6 +30,7 @@ jobs:
           python3 -B scripts/pack.py
           git diff --exit-code --quiet -- Forma.html
           python3 -B scripts/pages.py
+          mv _build/pages "$RUNNER_TEMP/forma-pages"
       - name: Install stable MoonBit and numerical test dependencies
         shell: bash
         run: |
@@ -39,6 +40,7 @@ jobs:
       - name: Check Native, Wasm-GC, JS, independent solves and the core archive
         run: |
           moon version --all
+          moon package --frozen --list
           bash scripts/check.sh --full
       - name: Rebuild from the source archive
         run: |
@@ -48,7 +50,7 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: _build/pages
+          path: ${{ runner.temp }}/forma-pages
           retention-days: 7
 
   deploy:
