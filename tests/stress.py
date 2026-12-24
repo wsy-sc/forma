@@ -35,7 +35,10 @@ class Stress(Study):
     def __init__(self, report):
         fields(report, "problem solid base work tensors max_stress directions critical_cell "
                "critical_peak critical_residual critical_compliance eigen_residual critical_displacement")
-        p, base = report["problem"], report["base"]
+        self.init_solid(report, report["base"])
+
+    def init_solid(self, report, base):
+        p = report["problem"]
         fields(p, "nx ny fixed loads budget radius mask")
         fields(base, "compliance energy residual envelope mixed_residual mixed_displacement "
                "cases displacements stress")

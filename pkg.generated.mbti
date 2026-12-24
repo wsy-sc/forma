@@ -23,7 +23,7 @@ pub fn refine(Problem, FixedArray[Double], Double, source_iteration? : Int32, li
 
 pub fn reinforce(Problem, FixedArray[Double], Double, source_iteration? : Int32, limit? : Int32) -> Result[Reinforcement, String]
 
-pub fn remesh(Problem, FixedArray[Bool]) -> Result[Remesh, String]
+pub fn remesh(Problem, FixedArray[Bool], repair? : Bool) -> Result[Remesh, String]
 
 pub fn solve_solid(Problem, FixedArray[Bool]) -> Result[CutSolution, String]
 
@@ -228,6 +228,9 @@ pub struct Reinforcement {
 
 #derive(@json.ToJson)
 pub struct Remesh {
+  original : FixedArray[Bool]
+  original_peak : Double
+  exchanges : Array[Exchange]
   problem : Problem
   solid : FixedArray[Bool]
   coarse : CutSolution

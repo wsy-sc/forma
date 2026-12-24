@@ -34,6 +34,9 @@ pub struct GridGap {
 ///|
 #derive(ToJson)
 pub struct Remesh {
+  original : FixedArray[Bool]
+  original_peak : Double
+  exchanges : Array[Exchange]
   problem : Problem
   solid : FixedArray[Bool]
   coarse : CutSolution
@@ -409,7 +412,13 @@ fn grid_gap(
 /// Recheck the actual cut at half spacing. Confirm the fine work gap
 /// before changing shape. A missing rounded result means no ring had
 /// both signs of eligible turns. Loads and supports use original units.
-pub fn remesh(p : Problem, solid : FixedArray[Bool]) -> Result[Remesh, String] {
+/// With repair=true, first try up to 16 equal-area exchanges to remove
+/// pinches. All subsequent comparisons use the repaired cut.
+pub fn remesh(
+  p : Problem,
+  solid : FixedArray[Bool],
+  repair~ : Bool = false,
+) -> Result[Remesh, String] {
   if !valid_mesh(p.nx, p.ny) || !valid_mesh(2 * p.nx, 2 * p.ny) {
     return Err("doubled solid exceeds grid limits")
   }
@@ -417,9 +426,31 @@ pub fn remesh(p : Problem, solid : FixedArray[Bool]) -> Result[Remesh, String] {
     Err(e) => return Err(e)
     Ok(v) => v
   }
-  let coarse = match evaluate_loads(model, fac, solid) {
+  let mut coarse = match evaluate_loads(model, fac, solid) {
     Err(e) => return Err(e)
     Ok(v) => v
+  }
+  let original = solid.copy()
+  let original_peak = coarse.envelope.compliance
+  let solid = solid.copy()
+  let exchanges = []
+  let mut sites = pinches(p.nx, solid)
+  if !sites.is_empty() && !repair {
+    return Err("pinched boundary at a grid node")
+  }
+  if sites.length() > 16 {
+    return Err("more than 16 pinched junctions")
+  }
+  while !sites.is_empty() {
+    let (record, sol) = match mend(model, solid, coarse, sites, original_peak) {
+      Err(e) => return Err(e)
+      Ok(v) => v
+    }
+    solid[record.out_cell] = false
+    solid[record.in_cell] = true
+    exchanges.push(record)
+    coarse = sol
+    sites = pinches(p.nx, solid)
   }
   let g = split_grid(model, solid)
   let xy = match @contour.round_grid(p.nx, p.ny, solid, g.pin) {
@@ -452,5 +483,16 @@ pub fn remesh(p : Problem, solid : FixedArray[Bool]) -> Result[Remesh, String] {
       Ok(v) => Some(v)
     }
   }
-  Ok({ problem: model, solid: solid.copy(), coarse, fine, rounded, moved, gap, })
+  Ok({
+    original,
+    original_peak,
+    exchanges,
+    problem: model,
+    solid,
+    coarse,
+    fine,
+    rounded,
+    moved,
+    gap,
+  })
 }

@@ -1,6 +1,6 @@
 name = "wsy-sc/forma"
 
-version = "0.5.0"
+version = "0.6.0-dev.1"
 
 description = "Verified, interactive two-dimensional continuum topology optimization in MoonBit"
 

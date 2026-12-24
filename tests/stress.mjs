@@ -134,6 +134,7 @@ test('eight distinct loads exercise the three-component stress reduction', async
     model.loads.push({ force, weight: 1e-4 });
   }
   const report = cli(model, 'stress-eight');
+  await remeshCase(model, report.solid, false, 'remesh-eight');
   assert.equal(report.work.length, 64);
   assert.equal(report.directions.length, 8 * model.nx * model.ny);
   assert.ok(report.eigen_residual <= 1e-10);
@@ -157,4 +158,43 @@ test('fitted panels agree with Native for both Worker targets and reject malform
         for (const bad of [2, -1, 0.1, 2 ** 32]) await send({ type: 'mesh', kind: bad }, 'error');
       });
   }
+});
+
+async function remeshCase(model, solid, repair, name) {
+  const input = JSON.stringify({ problem: model, solid });
+  const options = { maxBuffer: 16 * 1024 * 1024 };
+  const raw = execFileSync(bin, [repair ? 'remesh-repair' : 'remesh-solid', input], options);
+  const expected = JSON.parse(raw);
+  writeFileSync(directory + name + '.json', raw);
+  assert.deepEqual(expected.original, solid);
+  assert.equal(Boolean(expected.exchanges.length), repair);
+  const payload = { ...request(model, solid), type: 'remesh', repair };
+  for (const useJS of [false, true]) {
+    await run(useJS, async (send) => {
+      if (repair) await send({ ...payload, repair: false }, 'error');
+      compare(await send(payload), expected);
+      await send({ ...payload, repair: 1 }, 'error');
+      await send({ ...payload, density: solid.slice(1) }, 'error');
+      await send({ ...payload, density: [0.5, ...solid.slice(1)] }, 'error');
+    });
+  }
+  return expected;
+}
+
+test('nested grids use the selected solid and gate every junction repair', async () => {
+  const study = JSON.parse(readFileSync('examples/two-loads.study.json'));
+  const cut = study.cuts[study.recommended];
+  const checked = await remeshCase(problem, cut.solid, false, 'remesh');
+  assert.equal(checked.moved, 212);
+  assert.ok(checked.gap.closure < 1e-8);
+  assert.ok(Math.abs(checked.gap.total - 9.38814934) < 1e-6);
+  compare(checked.coarse, cut.result);
+  compare(JSON.parse(execFileSync(bin, ['remesh', JSON.stringify(problem)])), checked);
+  const fixed = Array.from({ length: 108 }, (_, i) => Math.floor(i / 2) % 9 === 0);
+  const force = Array(108).fill(0);
+  force[53] = 1;
+  const model = { nx: 8, ny: 5, fixed, radius: 1, budget: 1, mask: Array(40).fill(0), loads: [{ weight: 1, force }] };
+  const solid = Array(40).fill(true);
+  solid[10] = solid[19] = false;
+  await remeshCase(model, solid, true, 'remesh-repair');
 });

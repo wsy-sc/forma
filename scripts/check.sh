@@ -30,6 +30,12 @@ python3 -B tests/strict.py _build/check/mbb.jsonl
 python3 -B tests/reject.py "${traces[@]}"
 python3 -B tests/server.py
 if [[ "${1:-}" == "--full" || "${1:-}" == "--e2e" ]]; then
+  "${PYTHON:-python3}" -B tests/remesh.py _build/check/remesh.json --extra --mutate
+  "${PYTHON:-python3}" -B tests/remesh.py _build/check/remesh-repair.json --extra --mutate
+  "${PYTHON:-python3}" -B tests/remesh.py _build/check/remesh-eight.json
+  "${PYTHON:-python3}" -B tests/remesh_matrix.py > _build/check/remesh-matrix.json
+  python3 -c 'import json
+print("Remeshed designs", json.load(open("_build/check/remesh-matrix.json"))["summary"])'
   for panel in single pair; do
     "${PYTHON:-python3}" -B tests/mesh.py "_build/check/mesh-$panel.json" --mutate
   done

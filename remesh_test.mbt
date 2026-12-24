@@ -87,3 +87,24 @@ test "reject oversized, disconnected, pinched and over-budget remesh inputs" {
   }
   assert_true(@forma.remesh(p, solid) is Err(_))
 }
+
+///|
+test "junction repair is opt-in, volume neutral and traceable" {
+  let p = @forma.preset(1, 8, 5, 1.0, 1.0).unwrap()
+  let solid = FixedArray::make(40, true)
+  solid[10] = false
+  solid[19] = false
+  assert_true(@forma.remesh(p, solid) is Err(_))
+  let r = @forma.remesh(p, solid, repair=true).unwrap()
+  assert_true(r.exchanges.length() == 1 && r.fine.area == 38.0)
+  let e = r.exchanges[0]
+  assert_true(solid[e.out_cell] && !solid[e.in_cell])
+  assert_true(r.solid[e.in_cell] && !r.solid[e.out_cell])
+  assert_true(
+    r.original_peak == @forma.solve_solid(p, solid).unwrap().envelope.compliance,
+  )
+  assert_true(e.peak == r.coarse.envelope.compliance)
+  p.mask[10] = 1
+  p.mask[19] = 1
+  assert_true(@forma.remesh(p, solid, repair=true) is Err(_))
+}

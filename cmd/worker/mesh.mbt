@@ -21,7 +21,10 @@ pub fn build_mesh(kind : Int32) -> Int32 {
 ///|
 /// Re-solve from a binary cut. No editor displacements enter the check.
 #export_name("remeshSolid")
-pub fn remesh_solid() -> Int32 {
+pub fn remesh_solid(repair : Int32) -> Int32 {
+  if repair != 0 && repair != 1 {
+    return reject("invalid repair option")
+  }
   state.space = None
   outline.data = ""
   guard state.problem is Some(p) else { return reject("missing solid problem") }
@@ -36,7 +39,7 @@ pub fn remesh_solid() -> Int32 {
   let solid = FixedArray::makei(outline.values.length(), fn(i) {
     outline.values[i] == 1.0
   })
-  match @forma.remesh(p, solid) {
+  match @forma.remesh(p, solid, repair=repair == 1) {
     Err(e) => reject(e)
     Ok(r) => {
       state.error = ""

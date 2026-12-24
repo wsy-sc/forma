@@ -10,7 +10,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE = "wsy-sc/forma"
-VERSION = "0.5.0"
+VERSION = "0.6.0-dev.1"
 ARCHIVE = ROOT / "_build" / "publish" / f"{MODULE.replace('/', '-')}-{VERSION}.zip"
 PACKAGES = ("", "design", "fem", "contour")
 INTERFACE = "pkg.generated.mbti"

@@ -57,7 +57,11 @@ def batch(p, action):
         require(proc.returncode == 2 and isinstance(result.get("error"), str),
                 f"unexpected CLI exit code {proc.returncode}")
     else:
-        require(result["problem"] == p, "unexpected solver input")
+        if action in ("remesh-solid", "remesh-repair"):
+            require(result["problem"] == p["problem"] and result["original"] == p["solid"],
+                    "unexpected solid or solver input")
+        else:
+            require(result["problem"] == p, "unexpected solver input")
     return result
 
 

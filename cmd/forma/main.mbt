@@ -120,6 +120,13 @@ fn print_batch(
 }
 
 ///|
+#derive(FromJson)
+priv struct CutInput {
+  problem : @topopt.Problem
+  solid : FixedArray[Bool]
+}
+
+///|
 fn main {
   let args = @env.args()
   let action = if args.length() >= 3 { args[args.length() - 2] } else { "" }
@@ -132,6 +139,22 @@ fn main {
     action == "refine" ||
     action == "refined-svg"
   let mode = if args.length() > 1 { args[args.length() - 1] } else { "--help" }
+  if action == "remesh-solid" || action == "remesh-repair" {
+    let cut : CutInput = @json.from_json(
+      @json.parse(mode, reject_duplicate_keys=true),
+    ) catch {
+      _ => {
+        fail("expected problem and solid")
+        return
+      }
+    }
+    match
+      @topopt.remesh(cut.problem, cut.solid, repair=action == "remesh-repair") {
+      Err(e) => fail(e)
+      Ok(r) => println(@json.to_json(r).stringify())
+    }
+    return
+  }
   if action == "mesh" {
     let plate : @topopt.PanelInput = match mode {
       "single" => @topopt.panel_example()
@@ -178,6 +201,12 @@ fn main {
       )
       println(
         "forma remesh <strict preset|Problem JSON> -> compare the recommended solid at half spacing",
+      )
+      println(
+        "forma remesh-solid <JSON with problem and solid> -> recheck a supplied cut",
+      )
+      println(
+        "forma remesh-repair <JSON with problem and solid> -> allow equal-area pinch repair",
       )
       println("forma study <strict preset|Problem JSON> -> binary audit JSON")
       println(
