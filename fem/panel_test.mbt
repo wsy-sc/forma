@@ -98,3 +98,22 @@ test "reject folded, shifted, pinched and disconnected panels" {
   }
   assert_true(@fem.factor_panel(5, 5, solid, xy) is Err(_))
 }
+
+///|
+test "mapped solids allow missing exterior cells and preserve support sites" {
+  let xy = grid(4, 4)
+  let fixed = FixedArray::makei(xy.length(), fn(i) { i / 2 % 5 == 0 || i == 12 })
+  let solid = FixedArray::make(16, true)
+  solid[15] = false
+  let f = FixedArray::make(xy.length(), 0.0)
+  f[9] = 1.0
+  let m = @fem.factor_mapped(4, 4, solid, xy, fixed, 0.25).unwrap()
+  let (area, _) = m.geometry()
+  assert_true((area - 15.0 / 16.0).abs() < 1.0e-13)
+  let (s, _) = m.solve_tensor(f).unwrap()
+  let unit = @fem.factor_solid(4, 4, solid, fixed).unwrap().solve(f).unwrap()
+  assert_true((s.compliance / unit.compliance - 1.0).abs() < 1.0e-10)
+  xy[12] += 0.02
+  assert_true(@fem.factor_mapped(4, 4, solid, xy, fixed, 0.25) is Err(_))
+  assert_true(@fem.factor_mapped(4, 4, solid, xy, fixed, 0.0) is Err(_))
+}

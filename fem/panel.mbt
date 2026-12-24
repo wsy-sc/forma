@@ -82,46 +82,80 @@ pub fn factor_panel(
   xy : FixedArray[Double],
   roller~ : Bool = false,
 ) -> Result[Panel, String] {
-  if nx < 1 ||
-    ny < 1 ||
-    nx > 240 ||
-    ny > 120 ||
-    nx.min(ny) > 72 ||
-    nx * ny > 12000 ||
-    solid.length() != nx * ny ||
-    xy.length() != 2 * (nx + 1) * (ny + 1) {
+  if !panel_size(nx, ny, solid, xy) {
     return Err("invalid fitted panel dimensions")
   }
   let fixed = FixedArray::make(xy.length(), false)
-  let h = 1.0 / ny.to_double()
+  for y in 0..<(ny + 1) {
+    let k = 2 * y * (nx + 1)
+    fixed[k] = true
+    fixed[k + 1] = !roller || y == 0
+  }
+  for i, on in solid {
+    if !on &&
+      (i % nx == 0 || i % nx == nx - 1 || i / nx == 0 || i / nx == ny - 1) {
+      return Err("panel openings must be internal")
+    }
+  }
+  factor_mapped(nx, ny, solid, xy, fixed, 1.0 / ny.to_double())
+}
+
+///|
+fn panel_size(
+  nx : Int32,
+  ny : Int32,
+  solid : FixedArray[Bool],
+  xy : FixedArray[Double],
+) -> Bool {
+  nx >= 1 &&
+  ny >= 1 &&
+  nx <= 240 &&
+  ny <= 120 &&
+  nx.min(ny) <= 72 &&
+  nx * ny <= 12000 &&
+  solid.length() == nx * ny &&
+  xy.length() == 2 * (nx + 1) * (ny + 1)
+}
+
+///|
+/// Physical Q4s on a regular logical grid with a fixed rectangular frame.
+/// Cells outside the solid carry no stiffness. Prescribed nodes must stay
+/// on their nominal lattice sites so the rigid-mode test remains exact.
+pub fn factor_mapped(
+  nx : Int32,
+  ny : Int32,
+  solid : FixedArray[Bool],
+  xy : FixedArray[Double],
+  fixed : FixedArray[Bool],
+  h : Double,
+) -> Result[Panel, String] {
+  if !panel_size(nx, ny, solid, xy) ||
+    fixed.length() != xy.length() ||
+    !h.is_finite() ||
+    h < 1.0e-8 ||
+    h > 1.0e8 {
+    return Err("invalid mapped grid or spacing")
+  }
   for i in 0..<(xy.length() / 2) {
     let x = i % (nx + 1)
     let y = i / (nx + 1)
     if !xy[2 * i].is_finite() || !xy[2 * i + 1].is_finite() {
       return Err("nonfinite panel coordinate")
     }
-    if x == 0 || x == nx || y == 0 || y == ny {
-      if (xy[2 * i] - x.to_double() * h).abs() > 1.0e-13 ||
-        (xy[2 * i + 1] - y.to_double() * h).abs() > 1.0e-13 {
-        return Err("moved outer panel boundary")
+    let outer = x == 0 || x == nx || y == 0 || y == ny
+    if outer || fixed[2 * i] || fixed[2 * i + 1] {
+      if (xy[2 * i] - x.to_double() * h).abs() > 1.0e-12 * h ||
+        (xy[2 * i + 1] - y.to_double() * h).abs() > 1.0e-12 * h {
+        return Err("moved outer frame or support")
       }
-    } else {
+    }
+    if !outer {
       let a = i - y - 1 - nx
       if solid[a] == solid[a + nx + 1] &&
         solid[a + 1] == solid[a + nx] &&
         solid[a] != solid[a + 1] {
         return Err("pinched panel boundary")
       }
-    }
-    if x == 0 {
-      fixed[2 * i] = true
-      fixed[2 * i + 1] = !roller || y == 0
-    }
-  }
-  for i, on in solid {
-    if !on &&
-      (i % nx == 0 || i % nx == nx - 1 || i / nx == 0 || i / nx == ny - 1) {
-      return Err("panel openings must be internal")
     }
   }
   let mesh = match solid_mesh(nx, ny, solid, fixed) {

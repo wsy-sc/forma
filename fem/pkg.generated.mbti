@@ -8,6 +8,8 @@ pub fn audit_solid(Int32, Int32, FixedArray[Bool], FixedArray[Bool], FixedArray[
 
 pub fn factor(Int32, Int32, FixedArray[Double], FixedArray[Bool]) -> Result[Factor, String]
 
+pub fn factor_mapped(Int32, Int32, FixedArray[Bool], FixedArray[Double], FixedArray[Bool], Double) -> Result[Panel, String]
+
 pub fn factor_panel(Int32, Int32, FixedArray[Bool], FixedArray[Double], roller? : Bool) -> Result[Panel, String]
 
 pub fn factor_solid(Int32, Int32, FixedArray[Bool], FixedArray[Bool]) -> Result[Factor, String]
