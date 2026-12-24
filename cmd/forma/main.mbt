@@ -39,6 +39,13 @@ fn print_batch(
     return
   }
   let cut = report.cuts[seed]
+  if action == "remesh" {
+    match @topopt.remesh(p, cut.solid) {
+      Err(e) => fail(e)
+      Ok(r) => println(@json.to_json(r).stringify())
+    }
+    return
+  }
   if action == "stress-map" {
     let space = match @topopt.load_space(p, cut.solid) {
       Err(e) => {
@@ -117,6 +124,7 @@ fn main {
   let args = @env.args()
   let action = if args.length() >= 3 { args[args.length() - 2] } else { "" }
   let batch = action == "study" ||
+    action == "remesh" ||
     action == "stress-map" ||
     action == "solid-svg" ||
     action == "reinforce" ||
@@ -167,6 +175,9 @@ fn main {
       )
       println(
         "forma mesh <single|pair|PanelInput JSON> -> fitted mesh comparison JSON",
+      )
+      println(
+        "forma remesh <strict preset|Problem JSON> -> compare the recommended solid at half spacing",
       )
       println("forma study <strict preset|Problem JSON> -> binary audit JSON")
       println(

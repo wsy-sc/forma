@@ -23,6 +23,8 @@ pub fn refine(Problem, FixedArray[Double], Double, source_iteration? : Int32, li
 
 pub fn reinforce(Problem, FixedArray[Double], Double, source_iteration? : Int32, limit? : Int32) -> Result[Reinforcement, String]
 
+pub fn remesh(Problem, FixedArray[Bool]) -> Result[Remesh, String]
+
 pub fn solve_solid(Problem, FixedArray[Bool]) -> Result[CutSolution, String]
 
 pub fn start(Problem, reference? : Bool) -> Result[Session, String]
@@ -116,6 +118,17 @@ pub struct Frame {
   stress : FixedArray[Double]
   case_compliance : Array[Double]
   converged : Bool
+}
+
+#derive(@json.ToJson)
+pub struct GridGap {
+  direction : FixedArray[Double]
+  coarse_work : Double
+  fine_work : Double
+  contribution : FixedArray[Double]
+  total : Double
+  closure : Double
+  residual : Double
 }
 
 #derive(@json.FromJson, @json.ToJson)
@@ -213,8 +226,34 @@ pub struct Reinforcement {
   baseline : CutSolution?
 }
 
+#derive(@json.ToJson)
+pub struct Remesh {
+  problem : Problem
+  solid : FixedArray[Bool]
+  coarse : CutSolution
+  fine : SolidGrid
+  rounded : SolidGrid?
+  moved : Int32
+  gap : GridGap
+}
+
 type Session
 pub fn Session::step(Self) -> Result[Frame, String]
+
+#derive(@json.ToJson)
+pub struct SolidGrid {
+  xy : FixedArray[Double]
+  area : Double
+  quality : Double
+  displacements : Array[FixedArray[Double]]
+  envelope : Envelope
+  center : FixedArray[Double]
+  critical : Int32
+  direction : FixedArray[Double]
+  residual : Double
+  work_error : Double
+  balance : Double
+}
 
 #derive(@json.ToJson)
 pub struct StressMap {

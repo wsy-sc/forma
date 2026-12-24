@@ -17,3 +17,31 @@ pub fn build_mesh(kind : Int32) -> Int32 {
     }
   }
 }
+
+///|
+/// Re-solve from a binary cut. No editor displacements enter the check.
+#export_name("remeshSolid")
+pub fn remesh_solid() -> Int32 {
+  state.space = None
+  outline.data = ""
+  guard state.problem is Some(p) else { return reject("missing solid problem") }
+  if p.nx != outline.nx || p.ny != outline.ny {
+    return reject("solid mesh mismatch")
+  }
+  for v in outline.values {
+    if v != 0.0 && v != 1.0 {
+      return reject("expected binary geometry")
+    }
+  }
+  let solid = FixedArray::makei(outline.values.length(), fn(i) {
+    outline.values[i] == 1.0
+  })
+  match @forma.remesh(p, solid) {
+    Err(e) => reject(e)
+    Ok(r) => {
+      state.error = ""
+      outline.data = @json.to_json(r).stringify()
+      outline.data.length()
+    }
+  }
+}
