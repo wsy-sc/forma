@@ -183,6 +183,7 @@ function dualLoadExample() {
     const room = Math.min(32, Math.max(0, allowed - c.cells));
     $('runCompass').hidden = p.loads.length !== 2;
     $('runCompass').disabled = p.loads.length !== 2 || !s || !c.within_budget;
+    $('runRemesh').disabled = !s || !c.within_budget;
     $('runBoost').disabled = !s || !room || !c.within_budget;
     $('runRefine').disabled = !s || delta > 128;
     $('runRefine').classList.toggle('preferred', !room && !!s);
@@ -227,6 +228,12 @@ function dualLoadExample() {
   $('cutCase').onchange = (e) => {
     currentCase = Number(e.target.value);
     draw();
+  };
+  $('runRemesh').onclick = () => {
+    if (!report || $('runRemesh').disabled) return;
+    const c = report.cuts[cursor];
+    openRemesh(report.problem, c.solid, c.result.envelope.compliance,
+      '第 ' + report.source_iteration + ' 帧 · 阈值 ' + pretty(c.threshold));
   };
   $('runCompass').onclick = () => {
     if (report && !$('runCompass').disabled) openCompass(report, cursor, source);

@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="refine.css" />
     <link rel="stylesheet" href="compass.css" />
     <link rel="stylesheet" href="mesh.css" />
+    <link rel="stylesheet" href="remesh.css" />
   </head>
   <body>
     <header>
@@ -340,6 +341,7 @@
         </div>
         <div class="row lab-export">
           <div class="solid-actions">
+            <button id="runRemesh" disabled class="outline" data-i="grid">网格复验</button>
             <button id="runCompass" hidden disabled class="outline" title="在连续载荷组合中查找柔顺度与应力的峰值">
               <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M17 7l-3 7-7 3 3-7z"/></svg>
               载荷罗盘
@@ -571,6 +573,7 @@
         <div class="row lab-export">
           <p>删减阶段先满足预算。交换阶段固定材料用量，每步重解，只接受最不利柔顺度下降的方案。</p>
           <div>
+            <button id="refineRemesh" class="outline" data-i="grid">网格复验</button>
             <button id="refineJSON" class="outline" data-i="download">优化报告 JSON</button>
             <button id="refineSVG" class="dark" data-i="download">最终 SVG</button>
           </div>
@@ -718,6 +721,55 @@
         </details>
       </div>
     </dialog>
+    <dialog id="remesh" aria-labelledby="rmTitle">
+      <div class="lab-head row">
+        <div><h1 id="rmTitle" data-i="grid">网格复验</h1><span id="rmSource"></span></div>
+        <button class="icon" id="closeRemesh" data-i="close" aria-label="关闭复验" autofocus></button>
+      </div>
+      <div id="rmStatus">
+        <p id="rmWait" role="status"></p>
+        <button hidden class="dark" id="rmRepair">尝试等量换格</button>
+      </div>
+      <div id="rmBody" hidden>
+        <p id="rmChange" hidden></p>
+        <div class="rm-cards">
+          <section><span id="rmBaseLabel"></span><b id="rmBase"></b><small>最不利柔顺度</small></section>
+          <section><span id="rmFineLabel"></span><b id="rmFine"></b><small id="rmIncrease"></small></section>
+          <section><span>等面积修圆</span><b id="rmRound"></b><small id="rmDelta"></small></section>
+        </div>
+        <div class="rm-grid">
+          <div class="rm-field">
+            <div class="row">
+              <div class="segment" id="rmViews">
+                <button>差值贡献</button><button>加密应力</button><button>修圆应力</button>
+              </div>
+              <button class="outline" id="rmZoom" data-i="expand">局部放大</button>
+            </div>
+            <canvas id="rmCanvas" aria-label="单元贡献或应力包络，点选实体格查看数值"></canvas>
+            <div class="row rm-legend"><span id="rmLegend"></span><div>0<i></i><span id="rmScale"></span></div></div>
+          </div>
+          <section class="rm-side">
+            <h2>加密差值来自哪里？</h2>
+            <p id="rmShare"></p>
+            <div id="rmRank"></div>
+            <div id="rmReadout" aria-live="polite"></div>
+            <div id="rmPeaks">
+              <span>全场峰值</span>
+              <button id="rmPeakFine" title="定位加密网格中心应力峰值"></button>
+              <button id="rmPeakRound" title="定位修圆网格中心应力峰值"></button>
+            </div>
+          </section>
+        </div>
+        <div class="rm-notes">
+          <p id="rmDirection"></p>
+          <p id="rmCheck"></p>
+        </div>
+        <div class="row lab-export">
+          <p>各网格独立求极值。尖角与点载荷可能导致应力峰值不收敛，两级差值仅描述离散解。</p>
+          <button id="rmSave" class="dark" data-i="download">复验报告 JSON</button>
+        </div>
+      </div>
+    </dialog>
     <dialog id="help">
       <div class="row">
         <h1>使用指南</h1>
@@ -771,6 +823,8 @@
       </p>
       <h3>10　孔边验算</h3>
       <p>打开独立的单孔或双孔梁，切换三档网格。观察孔边中点的应力包络，并对照平滑重划网后的结果。下载报告可独立重建模型。此操作保留编辑区项目。</p>
+      <h3>11　网格复验</h3>
+      <p>在实体检验中选取预算内的合格实体，或在等量优化中选定一步。点击「网格复验」，先只加密，再在同样网格数下等面积修圆。选择贡献较大的格子，放大并切换两幅同色标应力图。遇到角点相接的边界，可选择在副本上等量换格，原方案始终保留。</p>
       <p class="note">
         二维线弹性平面应力模型，使用归一化单位。单元边长、厚度与实体弹性模量均为 1，泊松比为
         0.3。仅用于算法研究和概念设计，不用于安全认证。
@@ -785,5 +839,6 @@
     <script src="refine.js"></script>
     <script src="compass.js"></script>
     <script src="mesh.js"></script>
+    <script src="remesh.js"></script>
   </body>
 </html>

@@ -144,6 +144,9 @@ const openRefinement = (() => {
     );
   }
   new ResizeObserver(draw).observe(canvas);
+  $('refineRemesh').onclick = () => {
+    if (result) openRemesh(result.problem, maskAt(at), peak(at), '等量优化 · 第 ' + at + ' 步');
+  };
   $('refineJSON').onclick = () => {
     if (result)
       save(

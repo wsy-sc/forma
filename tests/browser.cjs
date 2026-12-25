@@ -34,7 +34,7 @@ async function run() {
       await page.waitForTimeout(150);
       await page.screenshot({
         path: path.resolve(capture, name + '.png'),
-        fullPage: !/^(study|trial|boost|refine|compass)-/.test(name),
+        fullPage: !/^(study|trial|boost|refine|remesh|compass)-/.test(name),
       });
     };
     async function download(id) {
@@ -184,6 +184,13 @@ async function run() {
       await screenshot('refine-' + (repair ? 'repair' : 'equal'));
       await click('#swapTrack button:first-child');
       assert.equal(await text('swapLabel'), '最不利柔顺度 ' + (repair ? '308.916' : '213.483'));
+      if (!repair) {
+        await click('#refineRemesh');
+        await el('rmBody').waitFor({ state: 'visible' });
+        assert.equal(await text('rmBase'), '213.483');
+        assert.match(await text('rmSource'), /第 0 步/);
+        await click('#closeRemesh');
+      }
       await button('refineViews', 2);
       if (!repair) assert.match(await text('refineLegend'), /各工况最大/);
       await button('refineViews', 3);
@@ -265,6 +272,78 @@ async function run() {
       console.log('PASS continuous stress map, rapid drag, keyboard, cell extrema, sweep and export');
     }
 
+    async function exploreRemesh() {
+      await click('#runRemesh');
+      await click('#closeRemesh');
+      await click('#runRemesh');
+      await el('rmBody').waitFor({ state: 'visible' });
+      assert.equal(await text('rmBase'), '213.483');
+      assert.equal(await text('rmFine'), '222.837');
+      assert.equal(await text('rmRound'), '213.391');
+      assert.match(await text('rmDirection'), /212.521.*221.910.*9.388/);
+      assert.match(await text('rmReadout'), /56, 14/);
+      assert.match(await text('rmCheck'), /463.000.*463.000.*212/);
+      await screenshot('remesh-map');
+      const point = await el('rmCanvas').evaluate(c => {
+        const w = c.clientWidth, h = c.clientHeight, scale = Math.min((w - 24) / 60, (h - 24) / 20);
+        return { x: w / 2 - 3.5 * scale, y: h / 2 - 2.5 * scale };
+      });
+      await el('rmCanvas').click({ position: point });
+      assert.match(await text('rmReadout'), /26, 7/);
+      await click('#rmRank button:first-child');
+      await click('#rmRank button:nth-child(2)');
+      const focus = await text('rmReadout');
+      assert.doesNotMatch(focus, /56, 14/);
+      await click('#rmZoom');
+      await click('#rmViews button:nth-child(2)');
+      const scale = await text('rmScale');
+      const before = await el('rmCanvas').evaluate(c => c.toDataURL());
+      await click('#rmViews button:last-child');
+      assert.equal(await text('rmScale'), scale);
+      assert.notEqual(await el('rmCanvas').evaluate(c => c.toDataURL()), before);
+      assert.equal(await text('rmReadout'), focus);
+      await screenshot('remesh-detail');
+      assert.equal(await text('rmPeakFine'), '加密 2.522');
+      await click('#rmPeakFine');
+      assert.match(await text('rmReadout'), /0, 0.*?贡献/);
+      assert.match(await text('rmReadout'), /峰值组合.*0.780/);
+      assert.equal(await text('rmPeakRound'), '修圆 2.408');
+      await click('#rmPeakRound');
+      assert.match(await text('rmReadout'), /峰值组合.*0.783/);
+      await click('#rmZoom');
+      const raw = await fetchFile('rmSave');
+      const r = JSON.parse(raw);
+      assert.equal(r.moved, 212);
+      assert.deepEqual(r.original, r.solid);
+      if (capture) await fs.writeFile(path.join(capture, 'remesh.json'), raw);
+      await click('#closeRemesh');
+      assert.equal(await text('cutLevel'), '0.65');
+
+      // Two diagonal voids in a connected panel. Explicit consent is
+      // required for an exchange. A square hole has no paired turns.
+      await page.evaluate(() => {
+        const fixed = Array.from({ length: 108 }, (_, i) => i % 18 < 2);
+        const force = Array(108).fill(0);
+        force[53] = 1;
+        const p = { nx: 8, ny: 5, budget: 1, radius: 1, fixed, mask: Array(40).fill(0),
+          loads: [{ force, weight: 1 }] };
+        const cut = Array(40).fill(true);
+        cut[10] = cut[19] = false;
+        openRemesh(p, cut, 22.609000155462397, '8 × 5');
+      });
+      await el('rmRepair').waitFor({ state: 'visible' });
+      assert.equal(await el('rmBody').isVisible(), false);
+      await click('#rmRepair');
+      await el('rmBody').waitFor({ state: 'visible' });
+      assert.match(await text('rmChange'), /等量换格 1 次/);
+      assert.equal(await text('rmRound'), '—');
+      assert.ok(await page.locator('#rmViews button:last-child').isDisabled());
+      const repaired = await fetchFile('rmSave');
+      if (capture) await fs.writeFile(path.join(capture, 'remesh-repair.json'), repaired);
+      await click('#closeRemesh');
+      console.log('PASS nested work map, mapped stresses, explicit junction repair and reports');
+    }
+
     async function study(two = false) {
       const at = await text('current');
       await click('#openStudy');
@@ -288,7 +367,9 @@ async function run() {
         assert.equal(await text('cutC'), '—');
         assert.equal(await el('cutSVG').isDisabled(), true);
         await screenshot('fault');
+        assert.ok(await el('runRemesh').isDisabled());
         await click('#atBest');
+        await exploreRemesh();
         const raw = await fetchFile('cutJSON'),
           svg = await fetchFile('cutSVG');
         const parsed = JSON.parse(raw);
@@ -525,6 +606,11 @@ async function run() {
           'combined load at ' + width,
         );
         await screenshot('study-' + width);
+        await click('#runRemesh');
+        await el('rmBody').waitFor({ state: 'visible' });
+        assert.ok(await el('remesh').evaluate(e => e.scrollWidth <= e.clientWidth), 'remesh at ' + width);
+        await screenshot('remesh-' + width);
+        await click('#closeRemesh');
         await click('#runCompass');
         await compassReady();
         await click('#compassPeak');

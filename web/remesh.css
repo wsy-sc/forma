@@ -1,0 +1,89 @@
+#study .lab-export, #refine .lab-export > div { flex-wrap: wrap; }
+#runRemesh, #refineRemesh { color: var(--teal); border-color: #95cbc4; }
+#remesh {
+  width: min(1070px, 96vw);
+  max-width: 96vw;
+  max-height: 94dvh;
+  padding: 0;
+  overflow: auto;
+}
+#remesh::backdrop { background: #081d30a8; backdrop-filter: blur(3px); }
+#remesh p { text-align: left; line-height: 1.65; }
+#rmSource, #rmShare, .rm-cards small, #remesh .lab-export p { color: #556f79; font-size: 12px; }
+#rmStatus { padding: 56px 8%; text-align: center; }
+#rmStatus p { max-width: 520px; margin: auto; text-align: center; }
+#rmRepair { margin-top: 16px; }
+#rmChange { background: #fff2dc; padding: 10px 24px; color: #825212; }
+.rm-cards, .rm-grid { display: grid; gap: 16px; margin: 18px 22px; }
+.rm-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rm-cards section { background: var(--soft); border-radius: 10px; padding: 12px 18px; font-size: 13px; }
+.rm-cards section:last-child { background: var(--pale); color: #056b60; }
+.rm-cards b { display: block; font-size: 25px; letter-spacing: -.5px; }
+.rm-grid { grid-template-columns: minmax(0, 1fr) 256px; gap: 24px; }
+.rm-field {
+  background: #102c3b;
+  color: #e5f7fa;
+  padding: 12px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+#rmViews { background: #214555; }
+#rmViews button { padding: 0 13px; }
+#rmViews button:not([aria-pressed=true]) { color: #d6e8ec; background: transparent; }
+#rmZoom { color: #d6e8ec; border-color: #49717d; background: transparent; }
+#rmZoom:hover, #rmZoom[aria-pressed=true] { background: #255662; }
+#rmCanvas { position: static; display: block; height: clamp(200px, 24vw, 280px); touch-action: pan-y; }
+.rm-legend, .rm-legend div { display: flex; align-items: center; gap: 8px; color: #c2dce4; font-size: 12px; }
+.rm-legend i { width: clamp(60px, 10vw, 128px); height: 6px; border-radius: 4px; background: linear-gradient(90deg,#273b89,#158ccb,#27bfac,#f8d357,#ea4c31); }
+.rm-side { align-self: center; }
+.rm-side h2 { font-size: 16px; margin-bottom: 4px; }
+#rmRank { margin: 6px 0; }
+#rmRank button {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr) 52px;
+  width: 100%;
+  padding: 0 8px;
+  text-align: left;
+  height: 35px;
+}
+#rmRank button[aria-pressed=true] { background: var(--pale); color: #03695d; }
+#rmRank b { text-align: right; }
+#rmRank i { height: 6px; border-radius: 4px; background: linear-gradient(to right,#149887 var(--part),#dce8e9 var(--part)); }
+#rmReadout { padding: 10px 12px; white-space: pre-line; background: #f0f5f6; border-radius: 8px; font-size: 13px; line-height: 1.9; }
+.rm-notes { margin: 0 22px 16px; overflow-wrap: anywhere; }
+#rmDirection { color: var(--ink); }
+#rmCheck { font-size: 12px; margin-top: 3px; }
+@media (max-width: 890px) {
+  .rm-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  #rmCanvas { height: clamp(160px, 35vw, 300px); }
+  .rm-cards, .rm-grid, .rm-notes { margin: 12px; }
+  .rm-cards { gap: 8px; }
+  .rm-cards section { padding: 10px; }
+  #rmRank button { height: 33px; }
+  #remesh .lab-export { flex-direction: column; align-items: stretch; }
+}
+@media (max-width: 620px) {
+  #study .solid-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #refine .lab-export > div { gap: 6px; }
+  #refineRemesh { flex-basis: 100%; }
+  .rm-cards { gap: 5px; }
+  .rm-cards section { padding: 8px 4px; font-size: 11px; text-align: center; }
+  .rm-cards b { font-size: clamp(15px, 4.7vw, 21px); }
+  .rm-cards small { display: block; font-size: 11px; }
+  .rm-field { padding: 8px; }
+  #rmViews { flex: 1; }
+  #rmViews button, #rmZoom { font-size: 12px; padding: 0 3px; }
+  #rmZoom svg { display: none; }
+  .rm-legend, .rm-legend div { font-size: 11px; gap: 4px; }
+  #rmChange { padding: 10px 14px; }
+}
+@media (max-width: 370px) {
+  #rmViews button { font-size: 11px; padding: 0 1px; }
+  #remesh .lab-head > div { gap: 2px; }
+  .rm-cards section { padding: 6px 2px; }
+}
+#rmPeaks { display: flex; align-items: center; gap: 4px; color: #486370; margin-top: 8px; font-size: 12px; }
+#rmPeaks button { padding: 0 5px; height: 32px; font-size: 12px; flex: 1; border-color: var(--line); color: var(--teal); }
+#rmPeaks button[aria-pressed=true] { background: var(--pale); border-color: #86c7bf; }
