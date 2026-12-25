@@ -46,14 +46,22 @@ def evaluate(case):
     q = checked['quarter_work']
     change = 100*(b/a-1)
     extra = 100*(q['rounded']/q['fine']-1)
+    peak = checked['quarter_peak']
     return dict(row, state='lower' if extra < -1e-6 else 'higher' if extra > 1e-6 else 'tied',
-                half_pct=change, quarter_pct=extra)
+                half_pct=change, quarter_pct=extra,
+                half_peak_pct=100*(max(r['rounded']['center'])/max(r['fine']['center'])-1),
+                quarter_peak_pct=float(100*(peak['rounded']/peak['fine']-1)),
+                fine_peak_growth_pct=100*(peak['fine']/max(r['fine']['center'])-1),
+                rounded_peak_growth_pct=100*(peak['rounded']/max(r['rounded']['center'])-1))
 
 
 def summarize(rows):
     counts = Counter(r['state'] for r in rows)
     changed = [r for r in rows if 'quarter_pct' in r]
     summary = dict(total=len(rows), counts=counts,
+                   half_peak_higher=sum(r['half_peak_pct'] > 1e-6 for r in changed),
+                   quarter_peak_higher=sum(r['quarter_peak_pct'] > 1e-6 for r in changed),
+                   peak_reversals=sum(r['quarter_peak_pct']*r['half_peak_pct'] < 0 for r in changed),
                    repaired=sum(bool(r.get('swaps')) for r in rows),
                    repairs_with_higher_work=sum(r.get('repair_pct', 0) > 1e-6 for r in rows),
                    exchanges=sum(r.get('swaps', 0) for r in rows),

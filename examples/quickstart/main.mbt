@@ -21,6 +21,15 @@ fn main {
     println(
       "Solid: removed=\{path.removed.length()} compliance=\{verified.compliance} residual=\{verified.residual}",
     )
+    let check = @forma.remesh(p, solid, repair=true).unwrap()
+    println(
+      "Remesh: exchanges=\{check.exchanges.length()} gap=\{check.gap.total} closure=\{check.gap.closure}",
+    )
+    if check.rounded is Some(grid) {
+      println(
+        "Matched area: stepped=\{check.fine.envelope.compliance} rounded=\{grid.envelope.compliance} area=\{grid.area}",
+      )
+    }
     let panel = @forma.mesh_study(@forma.panel_example()).unwrap()
     for i, level in panel.stepped {
       println(

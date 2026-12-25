@@ -108,3 +108,48 @@ test "junction repair is opt-in, volume neutral and traceable" {
   p.mask[19] = 1
   assert_true(@forma.remesh(p, solid, repair=true) is Err(_))
 }
+
+///|
+/// Transpose axes and scale both load bases by -3. Displacements and
+/// stresses scale linearly, while work and every local gap scale by 9.
+test "mapped stress and local work commute with axis exchange and force scaling" {
+  let p = @forma.preset(1, 8, 5, 1.0, 1.0).unwrap()
+  let solid = FixedArray::make(40, true)
+  for e in [10, 11, 12, 18, 19, 20, 26] {
+    solid[e] = false
+  }
+  let force = FixedArray::make(108, 0.0)
+  force[2 * (3 * 9 + 7)] = 0.5
+  p.loads.push({ force, weight: 0.3, })
+  fn dof(i : Int32) -> Int32 {
+    2 * (i / 2 % 6 * 9 + i / 12) + (1 - i % 2)
+  }
+  let q = {
+    ..p,
+    nx: 5,
+    ny: 8,
+    fixed: FixedArray::makei(108, fn(i) { p.fixed[dof(i)] }),
+    loads: p.loads.map(fn(l) {
+      { ..l, force: FixedArray::makei(108, fn(i) { -3.0 * l.force[dof(i)] }), }
+    }),
+  }
+  let a = @forma.remesh(p, solid).unwrap()
+  let b = @forma.remesh(
+    q,
+    FixedArray::makei(40, fn(i) { solid[i % 5 * 8 + i / 5] }),
+  ).unwrap()
+  assert_true(a.moved > 0 && a.moved == b.moved)
+  let ra = a.rounded.unwrap()
+  let rb = b.rounded.unwrap()
+  assert_true(
+    (rb.envelope.compliance / ra.envelope.compliance - 9.0).abs() < 1.0e-9,
+  )
+  for i, e in b.gap.contribution {
+    assert_true(
+      (e - 9.0 * a.gap.contribution[i % 5 * 8 + i / 5]).abs() < 1.0e-9,
+    )
+  }
+  for i, v in rb.center {
+    assert_true((v - 3.0 * ra.center[i % 10 * 16 + i / 10]).abs() < 1.0e-9)
+  }
+}

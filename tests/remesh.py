@@ -8,7 +8,7 @@ from scipy.ndimage import label
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import splu
 
-from mesh import geometry, close, numbers
+from mesh import geometry, close
 from stress import Stress, ROOT, fields, number, unique_fields, vector
 
 
@@ -124,12 +124,13 @@ def assemble(ref, solid, xy, factor):
 
 def check_grid(ref, grid, xy, q, key):
     fields(q, "xy area quality displacements envelope center critical direction residual work_error balance")
-    close(q['xy'], xy.ravel(), 1e-12)
+    close(vector(q, 'xy', xy.size), xy.ravel(), 1e-12)
     close(q['area'], grid['area'], 1e-8)
     close(q['quality'], grid['quality'], 1e-10)
     f, u, free = grid['forces'], grid['u'], grid['free']
     m = f.shape[1]
-    actual = numbers(q['displacements']).T
+    assert type(q['displacements']) is list and len(q['displacements']) == m
+    actual = np.column_stack([vector({'u': row}, 'u', len(f)) for row in q['displacements']])
     assert actual.shape == u.shape and not actual[~free].any()
     ref.gate(key+'_u_rel', (np.linalg.norm(actual-u, axis=0)/np.linalg.norm(u, axis=0)).max())
     env = q['envelope']
@@ -143,10 +144,17 @@ def check_grid(ref, grid, xy, q, key):
     close(a@a, 1., 1e-10)
     close(b@b, 1., 1e-10)
     close(a@grid['work']@a/c, 1.)
+    # Recompute the eigenpair on the exported displacement basis as
+    # well as on the sparse reference. This detects a bad direction
+    # even when two principal works are nearly equal.
+    matrix = f.T@actual
+    matrix = (matrix+matrix.T)/2
+    ref.gate(key+'_eigenpair_rel', np.linalg.norm(matrix@a-env['compliance']*a)/c, 1e-9)
+    ref.gate(key+'_upper_deficit', max(0., 1-env['upper']/np.linalg.eigvalsh(matrix)[-1]), 1e-12)
     stresses = np.zeros(len(grid['mask']))
     stresses[grid['mask']] = np.linalg.svd(ROOT@grid['tensor'], compute_uv=False)[:, 0]
     center = vector(q, 'center', len(stresses))
-    assert not center[~grid['mask']].any()
+    assert (center >= 0).all() and not center[~grid['mask']].any()
     ref.gate(key+'_center_abs', np.max(abs(center-stresses)), 1e-7)
     i = q['critical']
     assert type(i) is int and i == center.argmax()
@@ -197,6 +205,7 @@ def replay(report, ref):
     before = junctions(state.reshape(ny, nx))
     assert len(before) <= 16
     last = initial
+    assert type(report['exchanges']) is list
     for move in report['exchanges']:
         fields(move, "in_cell out_cell peak compliance residual")
         i, j = move['in_cell'], move['out_cell']
@@ -247,6 +256,14 @@ def verify(report, extra=False):
     close(number(gap, 'coarse_work')/coarse_work, 1.)
     close(number(gap, 'fine_work')/fine_work, 1.)
     assert 0 <= number(gap, 'residual') <= 1e-8 and 0 <= number(gap, 'closure') <= 1e-8
+    assert number(gap, 'total') >= 0
+    # Check equilibrium again for the gap direction, which is generally
+    # different from either of the two principal work directions.
+    f = fine['forces']@a
+    r = fine['k']@(np.asarray(report['fine']['displacements']).T@a)-f
+    ref.gate('gap_fine_residual', np.linalg.norm(r[fine['free']])/np.linalg.norm(f[fine['free']]))
+    f = ref.f[ref.free]@a
+    ref.gate('gap_coarse_residual', np.linalg.norm(ref.k@(ref.exported[ref.free]@a)-f)/np.linalg.norm(f))
     ref.gate('gap_spectrum_rel', abs(largest-number(gap, 'total'))/fine_work)
     ref.gate('gap_mode_rel', abs(largest-a@delta@a)/fine_work)
     diff = (v-expand(u.reshape(ny+1, nx+1, 2)).ravel())[fine['dofs']]
@@ -263,8 +280,14 @@ def verify(report, extra=False):
     if extra:
         # Extra sparse verification only. Freeze the exact polygon, including
         # displaced corner sites, before subdividing each child a second time.
-        out['quarter_work'] = {name: np.linalg.eigvalsh(assemble(ref, solid, expand(xy), 4)['work'])[-1]
-                               for name, xy in [('fine', regular), ('rounded', rounded)] if count or name == 'fine'}
+        out['quarter_work'], out['quarter_peak'] = {}, {}
+        for name, xy in [('fine', regular), ('rounded', rounded)]:
+            if name == 'rounded' and not count:
+                continue
+            grid = assemble(ref, solid, expand(xy), 4)
+            out['quarter_work'][name] = np.linalg.eigvalsh(grid['work'])[-1]
+            out['quarter_peak'][name] = np.linalg.svd(ROOT@grid['tensor'], compute_uv=False)[:, 0].max()
+            del grid
     return out
 
 
@@ -291,7 +314,21 @@ def mutate(report):
             raise ValueError(f"undetected change to {key}")
         finally:
             obj[key] = value
-    print(f"Rejected {len(trials)} altered solid remesh reports")
+    # Exercise zero-valued entries that a permissive numeric conversion
+    # might otherwise accept as booleans or non-finite coordinates.
+    for obj, key, invalid in [(q['xy'], 0, False), (q['xy'], 0, float('nan')),
+                              (q['displacements'][0], 0, False), (report, 'exchanges', {})]:
+        old = obj[key]
+        obj[key] = invalid
+        try:
+            verify(report)
+        except (ValueError, AssertionError):
+            pass
+        else:
+            raise ValueError(f"undetected invalid field {key}")
+        finally:
+            obj[key] = old
+    print(f"Rejected {len(trials)+4} altered solid remesh reports")
 
 
 if __name__ == '__main__':
