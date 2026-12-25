@@ -25,6 +25,8 @@ pub fn reinforce(Problem, FixedArray[Double], Double, source_iteration? : Int32,
 
 pub fn remesh(Problem, FixedArray[Bool], repair? : Bool) -> Result[Remesh, String]
 
+pub fn remesh_svg(Problem, FixedArray[Bool]) -> Result[String, String]
+
 pub fn solve_solid(Problem, FixedArray[Bool]) -> Result[CutSolution, String]
 
 pub fn start(Problem, reference? : Bool) -> Result[Session, String]

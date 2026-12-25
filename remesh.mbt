@@ -496,3 +496,39 @@ pub fn remesh(
     gap,
   })
 }
+
+///|
+/// Export the equal-area rounded boundary SVG implied by the same checks
+/// and pinning rules as `remesh`. Rejects pinched layouts and solids with
+/// no movable paired corner turns.
+pub fn remesh_svg(
+  p : Problem,
+  solid : FixedArray[Bool],
+) -> Result[String, String] {
+  if !valid_mesh(p.nx, p.ny) || !valid_mesh(2 * p.nx, 2 * p.ny) {
+    return Err("doubled solid exceeds grid limits")
+  }
+  let (model, _) = match checked_binary(p, solid) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  let g = split_grid(model, solid)
+  let xy = match @contour.round_grid(model.nx, model.ny, solid, g.pin) {
+    Err(e) => return Err(e)
+    Ok(v) => v
+  }
+  let width = g.nx + 1
+  let mut moved = false
+  for i in 0..<(xy.length() / 2) {
+    let gx = (i % width).to_double() * 0.5
+    let gy = (i / width).to_double() * 0.5
+    if xy[2 * i] != gx || xy[2 * i + 1] != gy {
+      moved = true
+      break
+    }
+  }
+  if !moved {
+    return Err("no rounded corners to export")
+  }
+  @contour.rounded_svg(model.nx, model.ny, solid, xy)
+}

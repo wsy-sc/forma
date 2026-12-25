@@ -153,3 +153,30 @@ test "mapped stress and local work commute with axis exchange and force scaling"
     assert_true((v - 3.0 * ra.center[i % 10 * 16 + i / 10]).abs() < 1.0e-9)
   }
 }
+
+///|
+test "remesh_svg enforces mechanical gates and exports rounded boundaries" {
+  let p = @forma.preset(1, 10, 6, 1.0, 1.0).unwrap()
+  let full = FixedArray::make(60, true)
+  // No movable paired corner turns.
+  assert_true(@forma.remesh_svg(p, full) is Err(_))
+  // Solid with an exterior notch and interior hole produces a valid rounded SVG.
+  let solid = FixedArray::make(60, true)
+  for i in [11, 12, 13, 14, 21, 22, 23, 24, 31, 32, 33, 34, 41, 42] {
+    solid[i] = false
+  }
+  let svg = @forma.remesh_svg(p, solid).unwrap()
+  assert_true(
+    svg.has_prefix(
+      "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 6\"><path fill=\"#073c45\" fill-rule=\"evenodd\" d=\"",
+    ),
+  )
+  assert_true(svg.has_suffix("\"/></svg>"))
+  // Over budget rejected.
+  assert_true(@forma.remesh_svg({ ..p, budget: 0.5, }, solid) is Err(_))
+  // Pinched solid rejected.
+  let pinched = FixedArray::make(60, true)
+  pinched[11] = false
+  pinched[22] = false
+  assert_true(@forma.remesh_svg(p, pinched) is Err(_))
+}
