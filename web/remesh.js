@@ -8,11 +8,13 @@ const openRemesh = (() => {
   const delta = (x, y) => (x > y ? '+' : '') + (100 * (x / y - 1)).toFixed(2) + '%';
   const loc = i => '(' + (i % report.problem.nx) + ', ' + Math.floor(i / report.problem.nx) + ')';
   const share = x => resolved ? (100 * x / report.gap.total).toFixed(2) + '%' : '—';
-  let job, input, report, view, selected, zoom, resolved, stressMax, cellMax, hit;
+  let job, exporter, input, report, view, selected, zoom, resolved, stressMax, cellMax, hit;
 
   function stop() {
     job?.terminate();
-    job = input = report = hit = null;
+    exporter?.terminate();
+    job = exporter = input = report = hit = null;
+    $('rmSVG').disabled = true;
   }
   modal.onclose = () => {
     if (!modal.open) stop();
@@ -20,6 +22,34 @@ const openRemesh = (() => {
   $('closeRemesh').onclick = () => modal.close();
   $('rmSave').onclick = () => {
     if (report) save(JSON.stringify(report), 'application/json', 'json', 'forma-remesh', report.problem);
+  };
+  $('rmSVG').onclick = () => {
+    if (!report?.rounded) return;
+    exporter?.terminate();
+    const w = (exporter = new Worker(workerURL));
+    w.onerror = () => {
+      if (w === exporter) put('rmCheck', '导出线程中断。');
+    };
+    w.onmessage = ({ data }) => {
+      if (w !== exporter || !modal.open) return;
+      w.terminate();
+      exporter = null;
+      if (data.type === 'error') return put('rmCheck', '无法导出修圆 SVG。' + data.message);
+      save(
+        new TextDecoder('utf-16le', { fatal: true }).decode(data.codes),
+        'image/svg+xml',
+        'svg',
+        'forma-remesh',
+        report.problem,
+      );
+    };
+    w.postMessage({
+      type: 'remesh-svg',
+      nx: report.problem.nx,
+      ny: report.problem.ny,
+      model: report.problem,
+      density: report.solid,
+    });
   };
   function status(text, repair = false) {
     $('rmBody').hidden = true;
@@ -81,6 +111,7 @@ const openRemesh = (() => {
     put('rmRound', rounded ? fmt(rounded.envelope.compliance) : '—');
     put('rmDelta', rounded ? '较加密后 ' + delta(rounded.envelope.compliance, f) : '无可配对转角');
     views[2].disabled = !rounded;
+    $('rmSVG').disabled = !rounded;
     put('rmPeakFine', '加密 ' + fmt(fine.center[fine.critical]));
     $('rmPeakRound').hidden = !rounded;
     if (rounded) put('rmPeakRound', '修圆 ' + fmt(rounded.center[rounded.critical]));

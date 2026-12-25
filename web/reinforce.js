@@ -9,11 +9,12 @@ const openReinforcement = (() => {
   const put = (id, text) => ($(id).textContent = text);
   const coord = (i) => '(' + (i % source.nx) + ', ' + Math.floor(i / source.nx) + ')';
   const peak = (i) => (i ? report.steps[i - 1].peak : report.start.envelope.compliance);
-  const finalMask = () => {
+  const maskAt = (n) => {
     const mask = report.initial.slice();
-    for (const step of report.steps) mask[step.cell] = true;
+    for (const step of report.steps.slice(0, n)) mask[step.cell] = true;
     return mask;
   };
+  const finalMask = () => maskAt(report.steps.length);
   function halt() {
     clearInterval(clock);
     clock = null;
@@ -341,6 +342,10 @@ const openReinforcement = (() => {
       select(mode === 1 && index + 1 < n ? 1 : 0, index + 1);
       if (index >= n) halt();
     }, 420);
+  };
+  $('boostRemesh').onclick = () => {
+    halt();
+    if (report) openRemesh(report.problem, maskAt(index), peak(index), '逐格加固 · 第 ' + index + ' 步');
   };
   $('boostJSON').onclick = () => {
     if (report)

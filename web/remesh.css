@@ -1,5 +1,5 @@
-#study .lab-export, #refine .lab-export > div { flex-wrap: wrap; }
-#runRemesh, #refineRemesh { color: var(--teal); border-color: #95cbc4; }
+#study .lab-export, #refine .lab-export > div, #boost .lab-export > div, #remesh .lab-export > div { flex-wrap: wrap; }
+#runRemesh, #refineRemesh, #boostRemesh { color: var(--teal); border-color: #95cbc4; }
 #remesh {
   width: min(1070px, 96vw);
   max-width: 96vw;
@@ -66,8 +66,8 @@
 }
 @media (max-width: 620px) {
   #study .solid-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  #refine .lab-export > div { gap: 6px; }
-  #refineRemesh { flex-basis: 100%; }
+  #refine .lab-export > div, #boost .lab-export > div, #remesh .lab-export > div { gap: 6px; }
+  #refineRemesh, #boostRemesh { flex-basis: 100%; }
   .rm-cards { gap: 5px; }
   .rm-cards section { padding: 8px 4px; font-size: 11px; text-align: center; }
   .rm-cards b { font-size: clamp(15px, 4.7vw, 21px); }

@@ -46,6 +46,13 @@ fn print_batch(
     }
     return
   }
+  if action == "remesh-svg" {
+    match @topopt.remesh_svg(p, cut.solid) {
+      Err(e) => fail(e)
+      Ok(svg) => println(svg)
+    }
+    return
+  }
   if action == "stress-map" {
     let space = match @topopt.load_space(p, cut.solid) {
       Err(e) => {
@@ -132,6 +139,7 @@ fn main {
   let action = if args.length() >= 3 { args[args.length() - 2] } else { "" }
   let batch = action == "study" ||
     action == "remesh" ||
+    action == "remesh-svg" ||
     action == "stress-map" ||
     action == "solid-svg" ||
     action == "reinforce" ||
@@ -139,7 +147,9 @@ fn main {
     action == "refine" ||
     action == "refined-svg"
   let mode = if args.length() > 1 { args[args.length() - 1] } else { "--help" }
-  if action == "remesh-solid" || action == "remesh-repair" {
+  if action == "remesh-solid" ||
+    action == "remesh-repair" ||
+    action == "remesh-solid-svg" {
     let cut : CutInput = @json.from_json(
       @json.parse(mode, reject_duplicate_keys=true),
     ) catch {
@@ -147,6 +157,13 @@ fn main {
         fail("expected problem and solid")
         return
       }
+    }
+    if action == "remesh-solid-svg" {
+      match @topopt.remesh_svg(cut.problem, cut.solid) {
+        Err(e) => fail(e)
+        Ok(svg) => println(svg)
+      }
+      return
     }
     match
       @topopt.remesh(cut.problem, cut.solid, repair=action == "remesh-repair") {
@@ -207,6 +224,12 @@ fn main {
       )
       println(
         "forma remesh-repair <JSON with problem and solid> -> allow equal-area pinch repair",
+      )
+      println(
+        "forma remesh-svg <strict preset|Problem JSON> -> rounded boundary SVG of the recommended solid",
+      )
+      println(
+        "forma remesh-solid-svg <JSON with problem and solid> -> rounded boundary SVG of a supplied cut",
       )
       println("forma study <strict preset|Problem JSON> -> binary audit JSON")
       println(

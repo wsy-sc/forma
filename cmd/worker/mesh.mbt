@@ -48,3 +48,31 @@ pub fn remesh_solid(repair : Int32) -> Int32 {
     }
   }
 }
+
+///|
+/// Export the equal-area rounded boundary SVG for a verified binary cut.
+#export_name("remeshSvg")
+pub fn remesh_svg() -> Int32 {
+  state.space = None
+  outline.data = ""
+  guard state.problem is Some(p) else { return reject("missing solid problem") }
+  if p.nx != outline.nx || p.ny != outline.ny {
+    return reject("solid mesh mismatch")
+  }
+  for v in outline.values {
+    if v != 0.0 && v != 1.0 {
+      return reject("expected binary geometry")
+    }
+  }
+  let solid = FixedArray::makei(outline.values.length(), fn(i) {
+    outline.values[i] == 1.0
+  })
+  match @forma.remesh_svg(p, solid) {
+    Err(e) => reject(e)
+    Ok(svg) => {
+      state.error = ""
+      outline.data = svg
+      svg.length()
+    }
+  }
+}

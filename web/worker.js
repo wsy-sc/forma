@@ -135,7 +135,7 @@ function buildReport(data) {
   if (density?.length !== nx * ny) throw Error('密度与网格尺寸不一致');
   for (let i = 0; i < density.length; i++) {
     const v =
-      (type === 'remesh' || type === 'solid' || type === 'trial' || type === 'stress-map') && typeof density[i] === 'boolean'
+      (type === 'remesh' || type === 'remesh-svg' || type === 'solid' || type === 'trial' || type === 'stress-map') && typeof density[i] === 'boolean'
         ? +density[i]
         : density[i];
     if (!Number.isFinite(v) || api.setDensity(i, v) < 0) throw Error('无效密度');
@@ -149,6 +149,7 @@ function buildReport(data) {
     if (data.repair !== undefined && typeof data.repair !== 'boolean') throw Error('无效修复选项');
     return checked(api.remeshSolid(data.repair === true ? 1 : 0));
   }
+  if (type === 'remesh-svg') return checked(api.remeshSvg());
   if (type === 'trial') return checked(api.solveSolid());
   if (type === 'stress-map') return checked(api.buildStressMap());
   const iteration = checkedInteger(data.iteration);
@@ -184,7 +185,7 @@ self.onmessage = async ({ data }) => {
       await loadEngine(data.useJS);
       return sendReport('mesh', checked(api.buildMesh(checkedInteger(data.kind))));
     }
-    if (['outline', 'study', 'solid', 'remesh', 'reinforce', 'trial', 'refine', 'stress-map'].includes(data.type)) {
+    if (['outline', 'study', 'solid', 'remesh', 'remesh-svg', 'reinforce', 'trial', 'refine', 'stress-map'].includes(data.type)) {
       await loadEngine(data.useJS);
       const len = buildReport(data);
       if (len < 0) throw Error('轮廓提取失败');

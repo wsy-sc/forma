@@ -510,6 +510,7 @@
         <div class="row lab-export">
           <p>每步独立重解。密度优先按原密度从高到低添加合法单元。导出内容对应最终加固方案。</p>
           <div>
+            <button id="boostRemesh" class="outline" data-i="grid">网格复验</button>
             <button id="boostJSON" class="outline" data-i="download">加固报告 JSON</button>
             <button id="boostSVG" class="dark" data-i="download">加固 SVG</button>
           </div>
@@ -766,7 +767,10 @@
         </div>
         <div class="row lab-export">
           <p>各网格独立求极值。尖角与点载荷可能导致应力峰值不收敛，两级差值仅描述离散解。</p>
-          <button id="rmSave" class="dark" data-i="download">复验报告 JSON</button>
+          <div>
+            <button id="rmSave" class="outline" data-i="download">复验报告 JSON</button>
+            <button id="rmSVG" class="dark" data-i="download" disabled>修圆 SVG</button>
+          </div>
         </div>
       </div>
     </dialog>
@@ -824,7 +828,7 @@
       <h3>10　孔边验算</h3>
       <p>打开独立的单孔或双孔梁，切换三档网格。观察孔边中点的应力包络，并对照平滑重划网后的结果。下载报告可独立重建模型。此操作保留编辑区项目。</p>
       <h3>11　网格复验</h3>
-      <p>在实体检验中选取预算内的合格实体，或在等量优化中选定一步。点击「网格复验」，先只加密，再在同样网格数下等面积修圆。选择贡献较大的格子，放大并切换两幅同色标应力图。遇到角点相接的边界，可选择在副本上等量换格，原方案始终保留。</p>
+      <p>在实体检验中选取预算内的合格实体，或在等量优化中选定一步。点击「网格复验」，先只加密，再在同样网格数下等面积修圆。选择贡献较大的格子，放大并切换两幅同色标应力图。遇到角点相接的边界，可选择在副本上等量换格，原方案始终保留。若存在可配对转角，可导出等面积修圆 SVG。</p>
       <p class="note">
         二维线弹性平面应力模型，使用归一化单位。单元边长、厚度与实体弹性模量均为 1，泊松比为
         0.3。仅用于算法研究和概念设计，不用于安全认证。
