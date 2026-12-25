@@ -39,6 +39,7 @@ A frame contains the displacement, compliance, volume and equilibrium diagnostic
 - `reinforce` ranks eligible additions and checks the chosen shape after each step.
 - `refine` can bring an over-budget cut within its limit, then exchange cells at fixed volume.
 - `load_space` reuses a factorization across input loads. Call `stress_map` for the cellwise envelope or `probe` to audit a specific combination.
+- `remesh` rechecks any verified binary cut at half spacing with cellwise Galerkin gap localization, equal-area per-ring corner rounding and opt-in bounded junction repair. `remesh_svg` exports the verified rounded boundary SVG. See [the nested remesh study](https://github.com/wsy-sc/forma/blob/main/docs/REMESH.md).
 
 The load coefficients have unit Euclidean norm. Each cell can attain its maximum at a different direction. Results describe the chosen discrete model. They do not establish structural safety, manufacturing feasibility or global optimality.
 

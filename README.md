@@ -1,8 +1,8 @@
-# Forma 0.5.0 · 纯 MoonBit 二维结构拓扑优化
+# Forma 0.6.0 · 纯 MoonBit 二维结构拓扑优化
 
 **把网格加密一倍，孔边应力会收敛吗？** Forma 是一个零第三方依赖的纯 MoonBit 二维平面应力拓扑优化与验证库，支持从密度优化、整格实体检验、低秩逐格加固、连续载荷罗盘到贴体平滑孔边加密对照的完整闭环。同一份 MoonBit 代码同时编译到 Native、Wasm-GC 与 JavaScript。
 
-[在线工作台](https://wsy-sc.github.io/forma/) · [离线单文件](Forma.html) · [Mooncakes](https://mooncakes.io/docs/wsy-sc/forma) · [核心库用法](CORE.md) · [孔边验算](docs/MESH.md) · [架构](docs/ARCHITECTURE.md) · [验收记录](docs/checks-v0.5.log)
+[在线工作台](https://wsy-sc.github.io/forma/) · [离线单文件](Forma.html) · [Mooncakes](https://mooncakes.io/docs/wsy-sc/forma) · [核心库用法](CORE.md) · [网格复验](docs/REMESH.md) · [孔边验算](docs/MESH.md) · [架构](docs/ARCHITECTURE.md) · [验收记录](docs/checks-v0.6.log)
 
 ## 快速开始
 
@@ -19,6 +19,7 @@ moon run examples/quickstart
 bash scripts/build.sh
 _build/native/release/build/cmd/forma/forma.exe mbb > _build/strict.jsonl
 _build/native/release/build/cmd/forma/forma.exe mesh single > _build/mesh-single.json
+_build/native/release/build/cmd/forma/forma.exe remesh "$(cat examples/two-loads.json)" > _build/remesh.json
 ~~~
 
 最小调用示例（完整流程见 [examples/quickstart/main.mbt](examples/quickstart/main.mbt) 与 [CORE.md](CORE.md)）：
@@ -30,6 +31,20 @@ println(panel.fitted[2].peak)
 ~~~
 
 也可直接打开 [在线工作台](https://wsy-sc.github.io/forma/) 或下载根目录 [Forma.html](Forma.html) 离线运行，无需联网或安装环境。
+
+## 把网格复验直接用到自己的设计上（0.6.0）
+
+打开工作台，在「实体检验」「逐格加固」或「等量优化」中任选预算内的合格实体，点击「网格复验」。引擎会保留原有集中点载荷、支撑与锁定格，先做半步长嵌套加密，再在同网格数下执行逐环等面积修圆，并用伽辽金正交性把同一载荷方向下的柔顺度差值逐格分解到每个原格。符合条件时可直接导出经三端逐字节核对的[修圆边界 SVG](examples/two-loads.remesh.svg)。
+
+![网格复验差值贡献热图与前五热点格](docs/remesh-map.png)
+
+| 双工况推荐实体（463 格） | 网格 | 最不利柔顺度 | 相对变化 | 应力峰值 |
+| --- | --- | ---: | ---: | ---: |
+| 原实体 | `60 × 20` | 213.483 | 基准 | 1.976 |
+| 仅加密 | `120 × 40` | 222.837 | +4.38% | 2.522 |
+| 等面积修圆 | `120 × 40` | 213.391 | −4.24%（较加密） | 2.408 |
+
+**值得现场演示的发现**：只看首尾（`213.483 → 213.391`）几乎没有变化，但其实加密（`+4.38%`）与修圆（`−4.24%`）两种效应几乎相互抵消。在 **36** 组双工况（24 组回归 + 12 组未见算例）中，修圆后柔顺度 **36/36** 降低（中位降幅 `−6.45%` / `−6.42%`），30 组触发并完成了有界等量角点修复；但固定几何再加密时中心应力峰值仍上升约 **19% ～ 100%**，不能用刚度改善推断应力已经收敛。详见[实验报告与独立复算](docs/REMESH.md) · [局部放大图](docs/remesh-detail.png) · [窄屏实测](docs/remesh-mobile.png)。
 
 ## 阶梯孔与平滑孔边加密对照（0.5.0）
 
@@ -131,8 +146,9 @@ println(panel.fitted[2].peak)
 | [载荷空间](stress.mbt) | 1 至 8 个工况的连续应力包络、逐单元极值系数、任意单位方向的平衡复验 |
 | [逐格加固](reinforce.mbt) 与 [单元增益](fem/addition.mbt) | 带内选择性求逆、静力凝聚、低秩刚度更新与逐步完整重解 |
 | [预算修复](refine.mbt) | 在可解边界上删减，达到预算后做固定用料的单元交换 |
+| [嵌套网格复验](remesh.mbt) 与 [角点修复](pinch.mbt) | 任意实体的半步长嵌套加密、逐格伽辽金差值分解、有界等量角点修复与修圆 SVG 门禁 |
 | [孔边加密对照](mesh.mbt) 与 [贴体单元](fem/panel.mbt) | 物理坐标 Q4 积分、四角雅可比检查、独立内力恢复、固定几何三档嵌套加密对照 |
-| [contour](contour/svg.mbt) | Marching Squares 提取插值草图，[整格边界](contour/solid.mbt)正交闭环 SVG 与[平滑孔形拟合](contour/openings.mbt) |
+| [contour](contour/svg.mbt) | Marching Squares 提取插值草图，[整格边界](contour/solid.mbt)正交闭环 SVG 与[平滑孔形拟合](contour/openings.mbt)与[等面积修圆](contour/round.mbt) |
 | [最小示例](examples/quickstart/main.mbt) | 零额外依赖的纯 MoonBit 入口，串联优化、实体修复检验与孔边加密对照 |
 | [cmd/worker](cmd/worker/api.mbt) 与 [web](web/index.html) | MoonBit 导出数值接口，浏览器负责编辑、调度、绘图和文件读写 |
 | [cmd/forma](cmd/forma/main.mbt) | Native 命令行，支持预设或 Problem JSON，逐帧输出 JSONL |

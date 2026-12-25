@@ -111,3 +111,23 @@ println(series.fitted[2].peak)
 Supply a `PanelInput` with a row-major Boolean `solid`, dimensions `nx`, `ny` and `levels` of 2 or 3. A unit-height plate with square source cells has width nx/ny. Keep all exterior cells solid and at least one internal opening. The left edge is clamped. The right edge carries uniform downward and rightward tractions with unit resultants. This independent study uses its own boundary conditions. Do not pass a design expecting the editor's supports or point loads to be transferred.
 
 The finest dimensions are the originals times 2^levels. Both axes are bounded (240 by 120), with at most 12,000 cells and short side at most 72. Pinches, islands and invalid fitted cells fail the study. `stepped` and `fitted` are separate sequences. Each uses one fixed geometry. `change` gives fractional changes in worst compliance and peak edge stress since the preceding level. A peak is the maximum of the opening edge midpoint envelope over unit load coefficients. It can vary considerably with discretization. See [the experiment](https://github.com/wsy-sc/forma/blob/main/docs/MESH.md).
+
+## Recheck a verified cut at half spacing
+
+~~~mbt
+let p = @forma.preset(1, 10, 6, 1.0, 1.0).unwrap()
+let solid = FixedArray::makei(60, fn(i) {
+  let x = i % 10
+  let y = i / 10
+  !(x >= 1 && x <= 4 && y >= 1 && y <= 3) && i != 41 && i != 42
+})
+let check = @forma.remesh(p, solid).unwrap()
+let svg = @forma.remesh_svg(p, solid).unwrap()
+println(check.gap.closure < 1.0e-8 && svg.has_prefix("<svg"))
+~~~
+
+`remesh` re-solves a verified binary cut at half element spacing (`2×` in each axis) while preserving the original physical loads, supports and locked cells. Point forces and isolated pins stay at their physical nodes; adjacent prescribed components along the outer frame also constrain the intervening midpoint. `gap` uses Galerkin orthogonality in a single shared worst-gap load direction to decompose the compliance increase into non-negative parent-cell contributions whose sum closes to `fine_work - coarse_work`.
+
+When a ring has movable corners of both turn signs, `@contour.round_grid` moves right-angle turns inward along their bisectors while fixing every edge midpoint, load node, support node and locked-cell corner so each ring preserves its signed area. `rounded` solves the area-matched mapped Q4 mesh at the same doubled cell count; `None` indicates no movable paired turns. `remesh_svg` enforces the same mechanical and pinning checks and exports deterministic `1e-6`-quantized polygons via `@contour.rounded_svg`.
+
+By default, diagonal corner contacts (`pinches`) are rejected. Pass `repair=true` to opt into up to 16 equal-area junction exchanges (local 8-neighbor bypass check, worst-load compliance rise capped at `2%` per exchange and `5%` cumulatively). Lower compliance after rounding does not imply converged local stress: cell-center peaks can rise slightly on rounding or substantially under further fixed-geometry refinement. See [the experiment](https://github.com/wsy-sc/forma/blob/main/docs/REMESH.md).

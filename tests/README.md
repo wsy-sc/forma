@@ -329,3 +329,31 @@ cancellation, single/pair switching, refinement level switching, narrow
 layouts (390 px and 320 px), editor isolation, byte-identical offline/HTTP
 downloads (`mesh.json` and `mesh-pair.json`) and SciPy mutation audits.
 See [the measurements](../docs/MESH.md) for full results and convergence limits.
+
+## Nested solid verification and equal-area rounding
+
+[remesh.py](remesh.py) reconstructs the closed rings, per-ring equal-area
+rounded coordinates, optional junction exchanges, half-step mapped Q4 solves
+and cellwise Galerkin work-gap decomposition using SciPy sparse LU. With
+`--svg`, it parses the exported rounded SVG subpaths, matches every ring
+against the independently computed simplified polygon and verifies the signed
+Shoelace area. `--extra` additionally subdivides the frozen geometry to `4×`.
+`--mutate` rejects altered reports and altered SVGs.
+
+~~~sh
+bash scripts/build.sh
+bin=_build/native/release/build/cmd/forma/forma.exe
+"$bin" remesh "$(cat examples/two-loads.json)" > _build/check/remesh.json
+"$bin" remesh-svg "$(cat examples/two-loads.json)" > _build/check/remesh.svg
+OPENBLAS_NUM_THREADS=1 python3 -B tests/remesh.py _build/check/remesh.json   --svg _build/check/remesh.svg --extra --mutate
+OPENBLAS_NUM_THREADS=1 python3 -B tests/remesh_matrix.py > _build/check/remesh-matrix.json
+OPENBLAS_NUM_THREADS=1 python3 -B tests/remesh_generalization.py > _build/check/remesh-generalization.json
+node tests/stress.mjs
+~~~
+
+[remesh_matrix.py](remesh_matrix.py) evaluates the 24 fixed two-load designs
+and [remesh_generalization.py](remesh_generalization.py) evaluates 12 unseen
+`39×13` / `51×17` designs at `0.40` budget under the unchanged repair and
+rounding policy. [stress.mjs](stress.mjs) asserts byte-identical `remesh-svg`
+outputs across Native, Wasm-GC and JS, and rejects malformed, unmovable or
+pinched requests. See [the experiment record](../docs/REMESH.md).
