@@ -169,6 +169,12 @@ async function remeshCase(model, solid, repair, name) {
   assert.deepEqual(expected.original, solid);
   assert.equal(Boolean(expected.exchanges.length), repair);
   const payload = { ...request(model, solid), type: 'remesh', repair };
+  const svgPayload = { ...request(model, solid), type: 'remesh-svg' };
+  const expectedSvg =
+    !repair && expected.moved > 0
+      ? execFileSync(bin, ['remesh-solid-svg', input], options).toString('utf8').trim()
+      : null;
+  if (expectedSvg) writeFileSync(directory + name + '.svg', expectedSvg + '\n');
   for (const useJS of [false, true]) {
     await run(useJS, async (send) => {
       if (repair) await send({ ...payload, repair: false }, 'error');
@@ -176,6 +182,29 @@ async function remeshCase(model, solid, repair, name) {
       await send({ ...payload, repair: 1 }, 'error');
       await send({ ...payload, density: solid.slice(1) }, 'error');
       await send({ ...payload, density: [0.5, ...solid.slice(1)] }, 'error');
+      if (expectedSvg) {
+        const worker = new Worker(
+          "const {parentPort,workerData}=require('node:worker_threads');" +
+            'globalThis.self=globalThis; self.assets=workerData;' +
+            'self.postMessage=(out,transfer)=>parentPort.postMessage(out,transfer);' +
+            "require('./web/worker.js');" +
+            "parentPort.on('message',data=>self.onmessage({data}));",
+          { eval: true, workerData: useJS ? null : { wasm: bytes.toString('base64') } },
+        );
+        try {
+          const done = once(worker, 'message');
+          worker.postMessage({ ...svgPayload, useJS });
+          const [reply] = await done;
+          assert.equal(reply.type, 'remesh-svg', reply.message);
+          assert.equal(decoder.decode(reply.codes), expectedSvg);
+        } finally {
+          await worker.terminate();
+        }
+      } else {
+        await send(svgPayload, 'error');
+      }
+      await send({ ...svgPayload, density: solid.slice(1) }, 'error');
+      await send({ ...svgPayload, density: [0.5, ...solid.slice(1)] }, 'error');
     });
   }
   return expected;
@@ -190,6 +219,10 @@ test('nested grids use the selected solid and gate every junction repair', async
   assert.ok(Math.abs(checked.gap.total - 9.38814934) < 1e-6);
   compare(checked.coarse, cut.result);
   compare(JSON.parse(execFileSync(bin, ['remesh', JSON.stringify(problem)])), checked);
+  assert.equal(
+    execFileSync(bin, ['remesh-svg', JSON.stringify(problem)]).toString('utf8').trim(),
+    readFileSync(directory + 'remesh.svg', 'utf8').trim(),
+  );
   const fixed = Array.from({ length: 108 }, (_, i) => Math.floor(i / 2) % 9 === 0);
   const force = Array(108).fill(0);
   force[53] = 1;

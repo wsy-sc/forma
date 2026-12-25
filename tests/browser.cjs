@@ -154,6 +154,11 @@ async function run() {
       await click('#boostPlay');
       await el('boostRange').press('End');
       assert.equal(await text('boostStep'), '17 / 17');
+      await click('#boostRemesh');
+      await el('rmBody').waitFor({ state: 'visible' });
+      assert.match(await text('rmSource'), /第 17 步/);
+      assert.equal(await text('rmBase'), '203.334');
+      await click('#closeRemesh');
       for (const [id, name] of [
         ['boostJSON', 'reinforce.json'],
         ['boostSVG', 'reinforce.svg'],
@@ -315,7 +320,13 @@ async function run() {
       const r = JSON.parse(raw);
       assert.equal(r.moved, 212);
       assert.deepEqual(r.original, r.solid);
-      if (capture) await fs.writeFile(path.join(capture, 'remesh.json'), raw);
+      assert.ok(await el('rmSVG').isEnabled());
+      const rmSvg = await fetchFile('rmSVG');
+      assert.match(rmSvg.toString(), /<path.*evenodd/);
+      if (capture) {
+        await fs.writeFile(path.join(capture, 'remesh.json'), raw);
+        await fs.writeFile(path.join(capture, 'remesh.svg'), rmSvg);
+      }
       await click('#closeRemesh');
       assert.equal(await text('cutLevel'), '0.65');
 
@@ -338,6 +349,7 @@ async function run() {
       assert.match(await text('rmChange'), /等量换格 1 次/);
       assert.equal(await text('rmRound'), '—');
       assert.ok(await page.locator('#rmViews button:last-child').isDisabled());
+      assert.ok(await el('rmSVG').isDisabled());
       const repaired = await fetchFile('rmSave');
       if (capture) await fs.writeFile(path.join(capture, 'remesh-repair.json'), repaired);
       await click('#closeRemesh');

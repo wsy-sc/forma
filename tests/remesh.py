@@ -1,6 +1,7 @@
 """Reconstruct the cut, both half-step meshes and the Galerkin gap with sparse LU."""
 import argparse
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -331,13 +332,117 @@ def mutate(report):
     print(f"Rejected {len(trials)+4} altered solid remesh reports")
 
 
+
+
+def simplify_ring(pts, tol=1e-12):
+    out = []
+    for p in pts:
+        if not out or np.linalg.norm(p - out[-1]) > tol:
+            out.append(p)
+    if len(out) > 1 and np.linalg.norm(out[-1] - out[0]) <= tol:
+        out.pop()
+    kept = []
+    n = len(out)
+    for i in range(n):
+        a, b, c = out[(i - 1) % n], out[i], out[(i + 1) % n]
+        if abs((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) > tol:
+            kept.append(b)
+    return np.array(kept)
+
+
+def parse_svg_rings(svg_text, nx, ny):
+    text = svg_text.strip()
+    prefix = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {nx} {ny}"><path fill="#073c45" fill-rule="evenodd" d="'
+    suffix = '"/></svg>'
+    assert text.startswith(prefix) and text.endswith(suffix), "unexpected rounded SVG wrapper"
+    d = text[len(prefix):-len(suffix)]
+    subpaths = re.findall(r"M[^MZ]+Z", d)
+    assert "".join(subpaths) == d and subpaths, "malformed SVG path data"
+    parsed = []
+    for sp in subpaths:
+        tokens = re.findall(r"[ML]|-?(?:\d+\.?\d*|\.\d+)", sp[:-1])
+        pts = []
+        i = 0
+        while i < len(tokens):
+            assert tokens[i] in ("M", "L")
+            pts.append([float(tokens[i + 1]), float(tokens[i + 2])])
+            i += 3
+        assert len(pts) >= 3
+        parsed.append(np.array(pts))
+    return parsed
+
+
+def ring_matches(a, b, tol=1e-6):
+    if len(a) != len(b):
+        return False
+    n = len(a)
+    for candidate in (b, b[::-1]):
+        for shift in range(n):
+            if np.max(np.abs(a - np.roll(candidate, shift, axis=0))) <= tol:
+                return True
+    return False
+
+
+def check_svg(svg_text, nx, ny, solid, rounded_xy):
+    parsed = parse_svg_rings(svg_text, nx, ny)
+    expected = []
+    for ring in rings(solid):
+        nxt = np.roll(ring, -1, 0)
+        mid = ring + nxt
+        poly = np.stack([rounded_xy[2 * ring[:, 1], 2 * ring[:, 0]], rounded_xy[mid[:, 1], mid[:, 0]]], axis=1).reshape(-1, 2)
+        expected.append(simplify_ring(poly))
+    assert len(parsed) == len(expected), f"ring count mismatch: {len(parsed)} vs {len(expected)}"
+    used = [False] * len(expected)
+    for actual in parsed:
+        hit = False
+        for i, ref in enumerate(expected):
+            if not used[i] and ring_matches(actual, ref, 1e-6):
+                used[i] = True
+                hit = True
+                break
+        assert hit, "SVG ring does not match independent rounded polygon"
+    area = sum(signed_area(r) for r in parsed)
+    close(area, float(solid.sum()), 1e-5)
+    return dict(rings=len(parsed), area=float(area))
+
+
+def mutate_svg(svg_text, nx, ny, solid, rounded_xy):
+    text = svg_text.strip()
+    trials = []
+    m = re.search(r"(-?\d+\.\d+)", text)
+    assert m is not None
+    trials.append(text[:m.start()] + str(float(m.group(1)) + 0.05) + text[m.end():])
+    trials.append(text.replace(' fill-rule="evenodd"', '', 1))
+    m2 = re.search(r"M[^MZ]+Z", text)
+    assert m2 is not None and text.count("M") >= 2
+    trials.append(text[:m2.start()] + text[m2.end():])
+    for bad in trials:
+        try:
+            check_svg(bad, nx, ny, solid, rounded_xy)
+        except (ValueError, AssertionError):
+            pass
+        else:
+            raise ValueError("undetected change to rounded SVG")
+    print(f"Rejected {len(trials)} altered rounded SVG files")
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('report', type=Path)
+    parser.add_argument('--svg', type=Path)
     parser.add_argument('--extra', action='store_true')
     parser.add_argument('--mutate', action='store_true')
     args = parser.parse_args()
     data = json.loads(args.report.read_text(), object_pairs_hook=unique_fields)
-    print(json.dumps(verify(data, args.extra), allow_nan=False))
+    result = verify(data, args.extra)
+    if args.svg:
+        nx, ny = data['problem']['nx'], data['problem']['ny']
+        solid = np.array(data['solid'], bool).reshape(ny, nx)
+        rounded_xy = np.array(data['rounded']['xy'], float).reshape(2 * ny + 1, 2 * nx + 1, 2)
+        svg_text = args.svg.read_text(encoding='utf-8')
+        result['svg'] = check_svg(svg_text, nx, ny, solid, rounded_xy)
+        if args.mutate:
+            mutate_svg(svg_text, nx, ny, solid, rounded_xy)
+    print(json.dumps(result, allow_nan=False))
     if args.mutate:
         mutate(data)

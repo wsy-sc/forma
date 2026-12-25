@@ -30,7 +30,7 @@ python3 -B tests/strict.py _build/check/mbb.jsonl
 python3 -B tests/reject.py "${traces[@]}"
 python3 -B tests/server.py
 if [[ "${1:-}" == "--full" || "${1:-}" == "--e2e" ]]; then
-  "${PYTHON:-python3}" -B tests/remesh.py _build/check/remesh.json --extra --mutate
+  "${PYTHON:-python3}" -B tests/remesh.py _build/check/remesh.json --svg _build/check/remesh.svg --extra --mutate
   "${PYTHON:-python3}" -B tests/remesh.py _build/check/remesh-repair.json --extra --mutate
   "${PYTHON:-python3}" -B tests/remesh.py _build/check/remesh-eight.json
   "${PYTHON:-python3}" -B tests/remesh_matrix.py > _build/check/remesh-matrix.json
