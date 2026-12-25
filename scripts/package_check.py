@@ -10,7 +10,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE = "wsy-sc/forma"
-VERSION = "0.6.0-dev.1"
+VERSION = "0.6.0"
 ARCHIVE = ROOT / "_build" / "publish" / f"{MODULE.replace('/', '-')}-{VERSION}.zip"
 PACKAGES = ("", "design", "fem", "contour")
 INTERFACE = "pkg.generated.mbti"
@@ -122,7 +122,7 @@ def check_examples(directory):
     """Run all documented snippets against the extracted public API."""
     readme = (directory / "CORE.md").read_text(encoding="utf-8")
     examples = re.findall(r"(?ms)^~~~mbt\n(.*?)^~~~$", readme)
-    require(len(examples) == 5, "expected five public API examples")
+    require(len(examples) == 6, "expected six public API examples")
     intro = (directory / "README.mbt.md").read_text(encoding="utf-8")
     snippets = re.findall(r"(?ms)^~~~mbt nocheck\n(.*?)^~~~$", intro)
     require(len(snippets) == 1, "expected a getting-started snippet")
@@ -134,17 +134,19 @@ def check_examples(directory):
     code = "\n".join("fn demo%d() -> Unit {\n%s}\n" % (i, snippet)
                      for i, snippet in enumerate(examples))
     (demo / "main.mbt").write_text(
-        code + "\nfn main {\n  demo0()\n  demo1()\n  demo2()\n  demo3()\n  demo4()\n  demo5()\n}\n", encoding="utf-8")
+        code + "\nfn main {\n  demo0()\n  demo1()\n  demo2()\n  demo3()\n  demo4()\n  demo5()\n  demo6()\n}\n", encoding="utf-8")
     run = subprocess.run(["moon", "run", "usage", "--target", "native", "--frozen",
                           "--release", "--deny-warn"], cwd=directory,
                          stdout=subprocess.PIPE, check=True, text=True)
-    require(len(run.stdout.splitlines()) >= 5, "examples produced no trajectory")
-    require(run.stdout.splitlines()[-5] == "3", "expected three verified additions")
-    require(run.stdout.splitlines()[-3] == "true", "expected a bounded load response")
-    require(int(run.stdout.splitlines()[-1]) >= -1, "invalid cut index")
-    require(abs(float(run.stdout.splitlines()[-2]) - 16.10873711) < 1e-6,
+    lines = run.stdout.splitlines()
+    require(len(lines) >= 6, "examples produced no trajectory")
+    require(lines[-6] == "3", "expected three verified additions")
+    require(lines[-4] == "true", "expected a bounded load response")
+    require(abs(float(lines[-3]) - 16.10873711) < 1e-6,
             "unexpected fitted opening stress")
-    print("All six documentation examples ran against the extracted archive.")
+    require(lines[-2] == "true", "expected verified remesh closure and rounded SVG")
+    require(int(lines[-1]) >= -1, "invalid cut index")
+    print("All seven documentation examples ran against the extracted archive.")
 
 
 def main():
